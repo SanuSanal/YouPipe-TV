@@ -9,6 +9,11 @@ import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Thumbnails are decoded at their card's size (NetImage). Flutter keeps up to 100 MB of them by default; many TVs
+  // have 1.5–2 GB of memory shared with the video decoder, so keep less (docs/streaming.md).
+  PaintingBinding.instance.imageCache
+    ..maximumSizeBytes = 40 << 20
+    ..maximumSize = 300;
   KeyCounter.install();
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   await Services.init();
@@ -25,9 +30,13 @@ class YouPipeTv extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: Tv.theme(),
     navigatorKey: Toast.navigatorKey,
-    // Everything, panels and toasts included, is laid out on the stage.
+    // Everything, panels and toasts included, is laid out on the stage. It's black, except while the player shows
+    // the video behind it.
     builder: (context, child) => _KeyboardBack(
-      child: Stage(color: Colors.black, child: child!),
+      child: ValueListenableBuilder(
+        valueListenable: Stage.seeThrough,
+        builder: (context, see, _) => Stage(color: see ? Colors.transparent : Colors.black, child: child!),
+      ),
     ),
     home: const Shell(),
   );

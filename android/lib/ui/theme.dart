@@ -59,6 +59,10 @@ class Stage extends StatelessWidget {
   /// Around the stage when the screen isn't 16:9; transparent for overlays.
   final Color color;
 
+  /// True while the player screen is on screen with its video ready: the app's background is then transparent, so
+  /// the video's surface behind the Flutter UI shows through (VideoSurface.kt, docs/streaming.md).
+  static final seeThrough = ValueNotifier<bool>(false);
+
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: color,

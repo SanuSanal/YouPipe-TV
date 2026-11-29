@@ -12,6 +12,6 @@
 -dontwarn jdk.dynalink.**
 -dontwarn org.mozilla.javascript.tools.**
 
-# Settings → Audio sync (Tunneling.kt) reads video_player's players and their track selector by field name.
+# Settings → Audio sync (Tunneling.kt) and the video surface (VideoSurface.kt) read video_player's players and their track selector by field name.
 -keepclassmembers class io.flutter.plugins.videoplayer.VideoPlayerPlugin { *** videoPlayers; }
 -keepclassmembers class io.flutter.plugins.videoplayer.VideoPlayer { *** trackSelector; }

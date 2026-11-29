@@ -7,10 +7,17 @@ import android.view.View
 import android.view.WindowManager
 import android.webkit.CookieManager
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.TransparencyMode
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    /** The video plays on its own SurfaceView behind the FlutterView (VideoSurface), so Flutter draws transparently. */
+    override fun getTransparencyMode(): TransparencyMode = TransparencyMode.transparent
+
+    /** Made on first use, once the FlutterView is in the content frame. */
+    private val videoSurface by lazy { VideoSurface(this) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Android's own focus highlight draws a frame round the whole app once a remote key is pressed. Flutter draws
@@ -28,7 +35,8 @@ class MainActivity : FlutterActivity() {
         PlaybackProxy.register(messenger)
         // `youpipe/system`: the screen stays on while a video plays; `exit` leaves the app from the exit dialog; `abi`
         // and `install` fetch and install an update (AppUpdater, docs/release.md); `tunnelingSupported` and `tunneling`
-        // are Settings → Audio sync (Tunneling).
+        // are Settings → Audio sync (Tunneling); `attachVideo` and `detachVideo` put the newest player on the video surface behind
+        // the UI and take it off (VideoSurface).
         val updater = AppUpdater(this)
         MethodChannel(messenger, "youpipe/system").setMethodCallHandler { call, result ->
             when (call.method) {
@@ -53,6 +61,17 @@ class MainActivity : FlutterActivity() {
                     result.success(Tunneling.set(flutterEngine, call.argument<Boolean>("on") == true))
                 } catch (e: Exception) {
                     result.error("tunneling", e.toString(), null)
+                }
+
+                "attachVideo" -> try {
+                    result.success(videoSurface.attach(flutterEngine))
+                } catch (e: Exception) {
+                    result.error("attachVideo", e.toString(), null)
+                }
+
+                "detachVideo" -> {
+                    videoSurface.detach()
+                    result.success(null)
                 }
 
                 else -> result.notImplemented()

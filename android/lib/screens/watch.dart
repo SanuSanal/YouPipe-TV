@@ -57,6 +57,7 @@ class WatchScreen extends StatefulWidget {
 class _WatchScreenState extends State<WatchScreen> {
   static const _hideAfter = Duration(seconds: 5);
   final _player = Services.player;
+
   final _root = FocusNode(debugLabel: 'watch');
   final _bar = FocusNode(debugLabel: 'seekbar');
   final _playButton = FocusNode(debugLabel: 'play');
@@ -86,6 +87,7 @@ class _WatchScreenState extends State<WatchScreen> {
   int? _countdown;
   VideoPlayerController? _listening;
   bool _completedHandled = false;
+  bool _buffering = false;
 
   @override
   void initState() {
@@ -111,10 +113,19 @@ class _WatchScreenState extends State<WatchScreen> {
     _player.info.removeListener(_rebuild);
     _player.error.removeListener(_onError);
     _player.stop();
+    _setSeeThrough(false);
     for (final n in [_root, _bar, _playButton, _upNext]) {
       n.dispose();
     }
     super.dispose();
+  }
+
+  /// Makes the app's background see-through, after this frame ([Stage.seeThrough] rebuilds the app's root).
+  void _setSeeThrough(bool on) {
+    if (Stage.seeThrough.value == on) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted || !on) Stage.seeThrough.value = on;
+    });
   }
 
   void _rebuild() {
@@ -243,7 +254,14 @@ class _WatchScreenState extends State<WatchScreen> {
       _completedHandled = true;
       _onEnded();
     }
-    if (caption != _caption || _controls) setState(() => _caption = caption);
+    // The spinner follows buffering even while the controls are hidden.
+    final buffering = v.isBuffering;
+    if (caption != _caption || _controls || buffering != _buffering) {
+      setState(() {
+        _caption = caption;
+        _buffering = buffering;
+      });
+    }
   }
 
   void _onEnded() {
@@ -337,7 +355,12 @@ class _WatchScreenState extends State<WatchScreen> {
     _hideTimer?.cancel();
     _hideTimer = Timer(_hideAfter, () {
       final c = _c;
-      if (mounted && c != null && c.value.isPlaying && ModalRoute.of(context)?.isCurrent == true) _hideControls();
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      if (c != null && c.value.isPlaying) return _hideControls();
+      // Still loading: hide once it plays. A paused video keeps its controls.
+      if (_player.error.value == null && (c == null || !c.value.isInitialized || c.value.isBuffering)) {
+        _scheduleHide();
+      }
     });
   }
 
@@ -638,6 +661,10 @@ class _WatchScreenState extends State<WatchScreen> {
     final info = _info;
     final error = _player.error.value;
     final loading = error == null && (c == null || !v!.isInitialized || v.isBuffering);
+    // The video plays on its own surface behind the UI (VideoSurface.kt, docs/streaming.md). The screen is
+    // see-through once it's ready, unless a full page covers the player (its route is then offstage, without tickers).
+    final see = c != null && v!.isInitialized && TickerMode.valuesOf(context).enabled;
+    _setSeeThrough(see);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -649,14 +676,10 @@ class _WatchScreenState extends State<WatchScreen> {
         autofocus: true,
         onKeyEvent: _onKey,
         child: Material(
-          color: Colors.black,
+          color: see ? Colors.transparent : Colors.black,
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (c != null && v!.isInitialized)
-                Center(
-                  child: AspectRatio(aspectRatio: v.aspectRatio, child: VideoPlayer(c)),
-                ),
               // Shade behind the controls.
               IgnorePointer(
                 child: AnimatedOpacity(

@@ -29,10 +29,11 @@ class PlayerService {
   /// ExoPlayer can stall forever on a bad stream; give up and fall back instead.
   static const _initTimeout = Duration(seconds: 20);
 
-  /// The video draws into a SurfaceView (a platform view) rather than a Flutter texture. ExoPlayer's decoder keeps
-  /// buffers at the stream's largest size and crops each lower-quality frame out of them; Flutter's texture path on
-  /// Android 10+ (ImageReader) ignores that crop, so the video filled part of the screen and the rest showed the
-  /// buffer's unused area as green (docs/streaming.md).
+  /// The video draws into a SurfaceView rather than a Flutter texture. ExoPlayer's decoder keeps buffers at the
+  /// stream's largest size and crops each lower-quality frame out of them; Flutter's texture path on Android 10+
+  /// (ImageReader) ignores that crop, so the video filled part of the screen and the rest showed the buffer's unused
+  /// area as green. The players are built for a platform view, but the app never shows one: [_attach] puts each player
+  /// on VideoSurface.kt's SurfaceView behind the Flutter UI instead (docs/streaming.md).
   static const _view = VideoViewType.platformView;
   static const _system = MethodChannel('youpipe/system');
   bool _awake = false;
@@ -70,6 +71,7 @@ class PlayerService {
         return false;
       }
       if (Settings.instance.audioSync) await _tunnel();
+      await _attach();
       source = s;
       controller.value = c;
       var failed = false;
@@ -98,6 +100,17 @@ class PlayerService {
       if (load == _loads) error.value = e;
       debugPrint('YouPipe: open $id failed: $e');
       return false;
+    }
+  }
+
+  /// Shows the newest player's video (the one just opened; older ones are disposed first) on the surface behind the
+  /// UI (VideoSurface.kt). `video_player` keeps the player's id to itself.
+  Future<void> _attach() async {
+    try {
+      final ok = await _system.invokeMethod<bool>('attachVideo');
+      if (ok != true) debugPrint('YouPipe: no player to show');
+    } catch (e) {
+      debugPrint('YouPipe: attach video: $e');
     }
   }
 
@@ -169,7 +182,10 @@ class PlayerService {
     final c = controller.value;
     controller.value = null;
     source = null;
-    await c?.dispose();
+    if (c == null) return;
+    // Off the surface before ExoPlayer is released.
+    await _system.invokeMethod<void>('detachVideo').catchError((Object e) => debugPrint('YouPipe: detach video: $e'));
+    await c.dispose();
   }
 
   Future<void> stop() async {
