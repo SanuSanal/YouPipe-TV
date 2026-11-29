@@ -58,7 +58,9 @@ class _WatchScreenState extends State<WatchScreen> {
   static const _hideAfter = Duration(seconds: 5);
   final _player = Services.player;
 
-  final _root = FocusNode(debugLabel: 'watch');
+  /// Takes the keys while the controls are hidden. Out of arrow-key traversal: as a candidate its full-screen rect
+  /// centred mid-screen was nearer than the next button, so Right from Like moved focus to it and no button showed it.
+  final _root = FocusNode(debugLabel: 'watch', skipTraversal: true);
   final _bar = FocusNode(debugLabel: 'seekbar');
   final _playButton = FocusNode(debugLabel: 'play');
   final _upNext = FocusNode(debugLabel: 'upnext');

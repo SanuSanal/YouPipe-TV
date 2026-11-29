@@ -95,6 +95,7 @@ From `android/`: the library's JSON shapes and the WebVTT caption parser (`test/
 - 2026-11-01: opening the account or Search for the first time no longer rebuilds Home (it lost its place, and OK or Right from the menu left focus in the menu); Home keeps its row and the menu returns to it. Found on a Fire TV, checked on the TV emulator.
 - 2026-11-25: the same row steps as on the Samsung TV (Right in the first row, Down, Left, Right, Up): Left opens the menu, Right returns to the second row's first card, Up returns to the first row's second card. The Android app never had Samsung's bug: each row is one focus stop. A quick-booted emulator had no network (Home showed only Continue watching); a cold boot (`-no-snapshot-load`) fixed it.
 - 2026-11-29: the video on its own SurfaceView behind a transparent Flutter UI (`VideoSurface.kt`): DASH plays under the controls, the controls fade out with nothing left over the video, the next video from Up next starts black and then plays, Back returns to Home with no video showing. The controls now hide once a slow-loading video starts. Memory with the same video playing: about 357–361 MB PSS, against 372–378 MB with the platform view. The channel page over the player covers the video, and Back returns to it playing.
+- 2026-11-29: Right along the player's buttons now reaches the channel button. From Like it used to move focus to the screen's own key-catching node (its full-screen rect, centred mid-screen, was the nearest candidate), so no button showed focus; that node now skips traversal.
 
 ### On a TV
 
