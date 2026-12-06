@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
+import '../core/format.dart';
 import '../core/library.dart';
 import '../innertube/innertube.dart';
 import 'focusable.dart';
@@ -100,7 +101,10 @@ class ItemCard extends StatelessWidget {
 
   Widget _video(VideoItem v) {
     final progress = _Progress.of(v.id);
-    final meta = [v.viewsText, v.publishedText].whereType<String>().where((s) => s.isNotEmpty).join(' • ');
+    final meta = [
+      v.viewsText,
+      videoAge(v.publishedText, v.publishedAt),
+    ].whereType<String>().where((s) => s.isNotEmpty).join(' • ');
     return SizedBox(
       width: width,
       child: Column(

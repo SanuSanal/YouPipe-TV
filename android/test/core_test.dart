@@ -39,6 +39,30 @@ void main() {
       expect(back.progress, closeTo(0.2, 1e-9));
       expect(HistoryEntry.fromJson({'video': 'nope'}), isNull);
     });
+
+    test('a stored video keeps its upload date, so its age stays true', () {
+      final now = DateTime.now();
+      final watchedAt = now.subtract(const Duration(days: 9));
+      // A video saved with its card's "6 hours ago" gets the date that text meant.
+      final saved = itemToJson(const VideoItem(id: 'v', title: 't', publishedText: '6 hours ago'));
+      final at = DateTime.fromMillisecondsSinceEpoch(saved['publishedAt']! as int);
+      expect(now.subtract(const Duration(hours: 6)).difference(at).inSeconds.abs(), lessThan(5));
+      expect((itemFromJson(saved) as VideoItem).publishedAt, at);
+      // An entry saved before `publishedAt` existed: its text was said when it was watched.
+      final old = HistoryEntry.fromJson({
+        'video': {'type': 'video', 'id': 'v', 'title': 't', 'published': '6 hours ago'},
+        'position': 100,
+        'duration': 600,
+        'at': watchedAt.millisecondsSinceEpoch,
+      })!;
+      expect(
+        old.video.publishedAt!.millisecondsSinceEpoch,
+        watchedAt.subtract(const Duration(hours: 6)).millisecondsSinceEpoch,
+      );
+      expect(videoAge(old.video.publishedText, old.video.publishedAt), '1 week ago');
+      expect(videoAge('6 hours ago', null), '6 hours ago');
+      expect(approxDate('vor 3 Tagen'), isNull);
+    });
   });
 
   group('account import', () {

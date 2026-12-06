@@ -12,18 +12,25 @@ var Library = (function () {
     listeners.push(fn);
   }
 
-  /** Only what the cards need, so stored items stay small. */
+  /**
+   * Only what the cards need, so stored items stay small. A video keeps its upload date as `publishedAt` (ms): the
+   * "6 hours ago" text alone would stay frozen in the store. Without one, it's worked out from that text, said now.
+   */
   function slim(item) {
     var keys =
       item.type === 'channel'
         ? ['type', 'id', 'name', 'avatar', 'subs']
         : item.type === 'playlist'
           ? ['type', 'id', 'title', 'thumb', 'channel', 'count']
-          : ['type', 'id', 'title', 'channel', 'channelId', 'avatar', 'thumb', 'duration', 'views', 'published', 'live', 'short'];
+          : ['type', 'id', 'title', 'channel', 'channelId', 'avatar', 'thumb', 'duration', 'views', 'published', 'publishedAt', 'live', 'short'];
     var out = {};
     keys.forEach((k) => {
       if (item[k] != null) out[k] = item[k];
     });
+    if (out.type === 'video' && !out.publishedAt && !out.live) {
+      var at = Format.approxDate(out.published);
+      if (at) out.publishedAt = at;
+    }
     return out;
   }
 
@@ -56,7 +63,16 @@ var Library = (function () {
   // History: [{video, position, duration, at}], newest first ------------------------------------------------------
 
   function history() {
-    return listOf('history');
+    var l = listOf('history');
+    // Entries saved before `publishedAt` existed: their age text was said when they were watched (`at`).
+    var dated = false;
+    l.forEach((h) => {
+      if (h.video.publishedAt || h.video.live || !h.at) return;
+      var t = Format.approxDate(h.video.published, h.at);
+      if (t) dated = h.video.publishedAt = t;
+    });
+    if (dated) Store.set('history', l);
+    return l;
   }
 
   function progress(videoId) {

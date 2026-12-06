@@ -130,3 +130,19 @@ test('format: times, counts and parsed durations', () => {
   assert.equal(Format.count(18648), '18K');
   assert.equal(Parse.longAge('1y ago'), '1 year ago');
 });
+
+test('format: upload dates kept as dates, so a stored video ages', () => {
+  const day = 864e5;
+  const watchedAt = Date.now() - 9 * day;
+  // A history entry saved 9 days ago with "6 hours ago" is now about 9 days old.
+  const at = Format.approxDate('6 hours ago', watchedAt);
+  assert.equal(at, watchedAt - 6 * 3600e3);
+  assert.equal(Format.published({ published: '6 hours ago', publishedAt: at }), '1 week ago');
+  assert.equal(Format.published({ published: '6 hours ago' }), '6 hours ago');
+  assert.equal(Format.approxDate('vor 3 Tagen'), null);
+  // The watch page: the calendar date, unless the video is under a day old.
+  assert.equal(Format.uploadDate('Nov 27, 2026', '9 days ago'), Date.parse('Nov 27, 2026'));
+  assert.equal(Format.uploadDate('Premiered Nov 27, 2026', ''), Date.parse('Nov 27, 2026'));
+  assert.ok(Math.abs(Format.uploadDate('Dec 6, 2026', '2 hours ago') - (Date.now() - 2 * 3600e3)) < 1000);
+  assert.equal(Format.uploadDate('', ''), null);
+});

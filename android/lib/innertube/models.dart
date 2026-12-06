@@ -24,6 +24,7 @@ class VideoItem extends YtItem {
     this.durationText,
     this.viewsText,
     this.publishedText,
+    this.publishedAt,
     this.isShort = false,
     this.isLive = false,
   });
@@ -38,6 +39,10 @@ class VideoItem extends YtItem {
   final String? durationText;
   final String? viewsText;
   final String? publishedText;
+
+  /// When it was uploaded, when known (YouPipe TV: stored videos show their age from it, not from a frozen
+  /// [publishedText]).
+  final DateTime? publishedAt;
   final bool isShort;
   final bool isLive;
 
@@ -55,6 +60,7 @@ class VideoItem extends YtItem {
     'durationText': durationText,
     'viewsText': viewsText,
     'publishedText': publishedText,
+    'publishedAt': publishedAt?.millisecondsSinceEpoch,
     'isShort': isShort,
     'isLive': isLive,
   };
@@ -69,6 +75,10 @@ class VideoItem extends YtItem {
     durationText: j['durationText'] as String?,
     viewsText: j['viewsText'] as String?,
     publishedText: j['publishedText'] as String?,
+    publishedAt: switch (j['publishedAt']) {
+      final num ms => DateTime.fromMillisecondsSinceEpoch(ms.toInt()),
+      _ => null,
+    },
     isShort: j['isShort'] as bool? ?? false,
     isLive: j['isLive'] as bool? ?? false,
   );

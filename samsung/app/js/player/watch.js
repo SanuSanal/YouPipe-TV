@@ -140,6 +140,9 @@ var Watch = (function () {
       .then((m) => {
         if (st.dead) return;
         st.meta = m;
+        // The card's "6 hours ago" may be old (a stored video): history keeps the watch page's date instead.
+        var publishedAt = Format.uploadDate(m.date, m.relativeDate);
+        if (publishedAt && publishedAt <= Date.now()) st.item = Object.assign({}, st.item, { publishedAt: publishedAt });
         st.related = m.related.filter((r) => r.type === 'video' && !r.short && r.id !== item.id);
         renderMeta();
         renderButtons();

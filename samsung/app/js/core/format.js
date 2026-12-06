@@ -55,5 +55,30 @@ var Format = (function () {
     return 'just now';
   }
 
-  return { time: time, parseTime: parseTime, count: count, ago: ago };
+  var UNIT_SECONDS = { second: 1, minute: 60, hour: 3600, day: 86400, week: 604800, month: 2592000, year: 31536000 };
+
+  /** "3 days ago", said at `now` (ms, default now) → about then (ms); null when the text isn't an English age. */
+  function approxDate(text, now) {
+    var m = /(\d+)\s+(second|minute|hour|day|week|month|year)/.exec(text || '');
+    return m ? (now || Date.now()) - Number(m[1]) * UNIT_SECONDS[m[2]] * 1000 : null;
+  }
+
+  /**
+   * The watch page's upload date (ms) from its "Nov 27, 2026" and "9 days ago": the calendar date, unless the video is
+   * under a day old (the calendar date alone would make it up to a day older); null when neither can be read.
+   */
+  function uploadDate(date, relative) {
+    var rel = approxDate(relative);
+    if (rel && Date.now() - rel < 864e5) return rel;
+    var m = /[A-Z][a-z]+\.? \d{1,2}, \d{4}/.exec(date || '');
+    var t = m ? Date.parse(m[0].replace('.', '')) : NaN;
+    return isFinite(t) ? t : rel;
+  }
+
+  /** A video's age for its card: worked out from `publishedAt` when known, so a stored video's age stays true. */
+  function published(item) {
+    return item.publishedAt ? ago(item.publishedAt) : item.published || '';
+  }
+
+  return { time: time, parseTime: parseTime, count: count, ago: ago, approxDate: approxDate, uploadDate: uploadDate, published: published };
 })();

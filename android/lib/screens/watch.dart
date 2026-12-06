@@ -189,6 +189,11 @@ class _WatchScreenState extends State<WatchScreen> {
         durationText: video.durationText,
         viewsText: video.viewsText,
         publishedText: video.publishedText,
+        // The card's "6 hours ago" may be old (a stored video): history keeps NewPipe's upload date instead.
+        publishedAt: switch (DateTime.tryParse(info.uploadDate ?? '')) {
+          final t? when t.isBefore(DateTime.now()) => t,
+          _ => video.publishedAt,
+        },
         isLive: info.isLive,
       );
       if (Settings.instance['captions'] == true) {

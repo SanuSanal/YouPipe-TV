@@ -35,10 +35,7 @@ var ChannelFeed = (function () {
 
   /** "3 days ago" → an approximate timestamp, so tab results sort with feed results. */
   function approxDate(text) {
-    var m = /(\d+)\s+(second|minute|hour|day|week|month|year)/.exec(text || '');
-    if (!m) return Date.now() - 365 * 864e5;
-    var unit = { second: 1, minute: 60, hour: 3600, day: 86400, week: 604800, month: 2592000, year: 31536000 }[m[2]];
-    return Date.now() - Number(m[1]) * unit * 1000;
+    return Format.approxDate(text) || Date.now() - 365 * 864e5;
   }
 
   async function latest(channelId, channelName) {

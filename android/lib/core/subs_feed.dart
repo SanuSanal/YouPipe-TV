@@ -53,6 +53,7 @@ abstract final class SubsFeed {
             thumbnail: v.thumbnail,
             viewsText: v.viewsText,
             publishedText: timeAgo(when),
+            publishedAt: when,
           ),
           when,
         ),
@@ -172,18 +173,5 @@ abstract final class SubsFeed {
   }
 
   /// "3 days ago" → about then, so tab results sort with feed results.
-  static DateTime _approxDate(String? text) {
-    final m = RegExp(r'(\d+)\s+(second|minute|hour|day|week|month|year)').firstMatch(text ?? '');
-    if (m == null) return DateTime.now().subtract(const Duration(days: 365));
-    const unit = {
-      'second': 1,
-      'minute': 60,
-      'hour': 3600,
-      'day': 86400,
-      'week': 604800,
-      'month': 2592000,
-      'year': 31536000,
-    };
-    return DateTime.now().subtract(Duration(seconds: int.parse(m[1]!) * unit[m[2]]!));
-  }
+  static DateTime _approxDate(String? text) => approxDate(text) ?? DateTime.now().subtract(const Duration(days: 365));
 }

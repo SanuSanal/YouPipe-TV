@@ -37,6 +37,25 @@ String timeAgo(DateTime t, {DateTime? now}) {
   return 'Just now';
 }
 
+/// "3 days ago", said at [now] (default now) → about then; null when the text isn't an English age.
+DateTime? approxDate(String? text, {DateTime? now}) {
+  final m = RegExp(r'(\d+)\s+(second|minute|hour|day|week|month|year)').firstMatch(text ?? '');
+  if (m == null) return null;
+  const unit = {
+    'second': 1,
+    'minute': 60,
+    'hour': 3600,
+    'day': 86400,
+    'week': 604800,
+    'month': 2592000,
+    'year': 31536000,
+  };
+  return (now ?? DateTime.now()).subtract(Duration(seconds: int.parse(m[1]!) * unit[m[2]]!));
+}
+
+/// A video's age for its card: from [at] when known, so a stored video's age stays true; else YouTube's [text].
+String? videoAge(String? text, DateTime? at) => at != null ? timeAgo(at) : text;
+
 /// NewPipe's upload date ("2026-10-03T05:30:31-07:00") as "3 hours ago"; other text is returned as-is.
 String? relativeDate(String? text) {
   if (text == null || text.isEmpty) return null;

@@ -22,7 +22,7 @@ var Cards = (function () {
   function video(item, opts) {
     var badge = item.live ? h('span.badge.live', { text: 'LIVE' }) : item.duration ? h('span.badge', { text: item.duration }) : null;
     var p = item.progress != null ? item.progress : progressOf(item.id);
-    var meta2 = [item.views, item.published].filter(Boolean).join(' • ');
+    var meta2 = [item.views, Format.published(item)].filter(Boolean).join(' • ');
     var card = h('div.card.video-card.focusable' + (item.short ? '.short' : ''), [
       h('div.thumb', [Dom.img(item.thumb || Parse.thumbOf(item.id)), badge, p > 0.02 ? h('div.progress', [h('div', { style: { width: Math.min(100, p * 100) + '%' } })]) : null]),
       h('div.card-text', [h('div.card-title', { text: item.title }), h('div.card-meta', { text: item.channel || '' }), meta2 ? h('div.card-meta', { text: meta2 }) : null]),

@@ -15,7 +15,11 @@ Nothing about the user leaves the TV, unless they sign in (account.md): then And
 | `updates` | `{checkedAt, latest, notified}`: when the latest release was checked (ms), its version, and the last version the start-up prompt offered (release.md) | |
 
 Items:
-- **video** `{type: 'video', id, title, channel, channelId, avatar, thumb, duration, views, published, live, short}`
+- **video** `{type: 'video', id, title, channel, channelId, avatar, thumb, duration, views, published, publishedAt, live, short}`
+  - `published` is YouTube's age text ("6 hours ago"); `publishedAt` is the upload date (ms) that cards show the age from (`Format.published`, `videoAge`), so a stored video's age stays true. Text alone froze: a video watched 9 days ago still said "6 hours ago".
+  - Saving a video without `publishedAt` works it out from `published`, said then (English ages only; otherwise there's none and the text is shown).
+  - The player replaces the card's date with the watch page's: Samsung, `dateText` (or `relativeDateText` under a day old); Android, NewPipe's `uploadDate`.
+  - History entries saved before `publishedAt` existed get it from `published`, said at their `at`.
 - **channel** `{type: 'channel', id, name, avatar, subs}`
 - **playlist** `{type: 'playlist', id, title, thumb, channel, count}`
 

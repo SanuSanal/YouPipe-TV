@@ -21,18 +21,26 @@ class HistoryEntry {
 
   static HistoryEntry? fromJson(Object? j) {
     if (j is! Map) return null;
-    final v = itemFromJson(j['video']);
+    var v = itemFromJson(j['video']);
     if (v is! VideoItem) return null;
+    final at = (j['at'] as num?)?.toInt() ?? 0;
+    // Saved before `publishedAt` existed: the age text was said when it was watched (`at`).
+    if (v.publishedAt == null && !v.isLive && at > 0) {
+      final when = approxDate(v.publishedText, now: DateTime.fromMillisecondsSinceEpoch(at));
+      if (when != null) v = itemFromJson({...j['video'] as Map, 'publishedAt': when.millisecondsSinceEpoch})!;
+    }
     return HistoryEntry(
-      v,
+      v as VideoItem,
       (j['position'] as num?)?.toInt() ?? 0,
       (j['duration'] as num?)?.toInt() ?? 0,
-      (j['at'] as num?)?.toInt() ?? 0,
+      at,
     );
   }
 }
 
-/// Items in the Samsung app's JSON shape (`{type, id, title, channel, …}`), so both apps keep the same data.
+/// Items in the Samsung app's JSON shape (`{type, id, title, channel, …}`), so both apps keep the same data. A video
+/// keeps its upload date as `publishedAt` (ms): the "6 hours ago" text alone would stay frozen in the store. Without
+/// one, it's worked out from that text, said now.
 Map<String, Object?> itemToJson(YtItem item) => switch (item) {
   VideoItem v => {
     'type': 'video',
@@ -45,6 +53,7 @@ Map<String, Object?> itemToJson(YtItem item) => switch (item) {
     'duration': v.durationText,
     'views': v.viewsText,
     'published': v.publishedText,
+    'publishedAt': (v.publishedAt ?? (v.isLive ? null : approxDate(v.publishedText)))?.millisecondsSinceEpoch,
     'live': v.isLive,
     'short': v.isShort,
   },
@@ -89,6 +98,10 @@ YtItem? itemFromJson(Object? j) {
         durationText: j['duration'] as String?,
         viewsText: j['views'] as String?,
         publishedText: j['published'] as String?,
+        publishedAt: switch (j['publishedAt']) {
+          final num ms => DateTime.fromMillisecondsSinceEpoch(ms.toInt()),
+          _ => null,
+        },
         isLive: j['live'] == true,
         isShort: j['short'] == true,
       );
