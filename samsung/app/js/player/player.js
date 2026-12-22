@@ -2,7 +2,7 @@
 // - VODs: Shaka Player with our DASH manifest (manifest.js).
 // - Live: hls.js with YouTube's HLS manifest. Its audio renditions are packed ADTS AAC with an ID3 timestamp while
 //   the video is MPEG-TS; Shaka treats both as TS and never appends the audio, hls.js handles it.
-// - Made-for-kids fallback: the ANDROID client's muxed 360p, straight in <video src>.
+// - A response with only a muxed stream: straight in <video src>.
 // Only one engine owns the <video> at a time: Shaka is attached for a VOD and detached afterwards.
 var Player = (function () {
   var video = null;

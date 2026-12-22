@@ -13,11 +13,13 @@ function app(reply) {
     Store: { get: (k, d) => store[k] ?? d, set: (k, v) => (store[k] = v) },
     Settings: { get: () => ({ hl: 'en', gl: 'US' }) },
     Log: { add() {} },
-    Parse: { search: (r) => r },
+    Parse: { search: (r) => r, nav: () => null, bestImage: () => null, thumbOf: () => '' },
+    Storyboard: { parse: () => null },
     location: { protocol: 'file:', hostname: '' },
     AbortController, setTimeout, clearTimeout,
     fetch: async (u, o) => {
       const call = { endpoint: u.split('/').pop().split('?')[0], visitor: JSON.parse(o.body).context.client.visitorData };
+      if (call.endpoint === 'player') call.client = JSON.parse(o.body).context.client.clientName;
       sent.push(call);
       const [status, body] = reply(call);
       return new Response(body, { status });
@@ -51,4 +53,14 @@ test('no answer at all reads as offline; other errors are not retried', async ()
   const down = app(() => [500, '']);
   await assert.rejects(down.yt.search('cat'), (e) => /error \(500\)/.test(down.yt.explain(e)));
   assert.equal(down.sent.length, 1);
+});
+
+test('a video VISIONOS refuses is taken from IOS_PRODUCER', async () => {
+  const { yt, sent } = app((c) => [
+    200,
+    JSON.stringify({ playabilityStatus: { status: c.client === 'IOS_PRODUCER' ? 'OK' : 'UNPLAYABLE' }, streamingData: { adaptiveFormats: [{ url: 'u' }] } }),
+  ]);
+  const info = await yt.player('kids');
+  assert.deepEqual([info.status, info.client, info.formats.length], ['OK', 'IOS_PRODUCER', 1]);
+  assert.deepEqual(sent.map((c) => c.client), ['VISIONOS', 'IOS_PRODUCER']);
 });

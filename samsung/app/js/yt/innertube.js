@@ -15,16 +15,16 @@ var InnerTube = (function () {
     platform: 'MOBILE',
     clientScreen: 'WATCH',
   };
-  // The fallback when VISIONOS refuses a video (made-for-kids videos: "This video is not available"). Like YouPipe's
-  // muxed fallback, only its progressive 360p stream (itag 18) is used: its adaptive formats have no plain URL.
+  // The fallback when VISIONOS refuses a video (made-for-kids videos: "This video is not available"), as in yt-dlp. Its
+  // H.264 and AAC formats have plain URLs that play to the end; it gives no captions or storyboards.
   // (IOS also answers, but its URLs stop at about 1 MB on those videos: the PO-token cap.)
-  var ANDROID = {
-    clientName: 'ANDROID',
-    clientVersion: '21.03.36',
-    platform: 'MOBILE',
-    osName: 'Android',
-    osVersion: '15',
-    androidSdkVersion: 35,
+  var IOS_PRODUCER = {
+    clientName: 'IOS_PRODUCER',
+    clientVersion: '0.147.945',
+    deviceMake: 'Apple',
+    deviceModel: 'iPhone16,2',
+    osName: 'iPhone',
+    osVersion: '18.3.2.22D82',
   };
 
   /** Search filters, as the `params` blobs youtube.com sends for its filter chips. */
@@ -174,10 +174,10 @@ var InnerTube = (function () {
 
   // Streams -------------------------------------------------------------------------------------------------------
 
-  /** The player response, reduced to what playback needs: VISIONOS first, then ANDROID. */
+  /** The player response, reduced to what playback needs: VISIONOS first, then IOS_PRODUCER. */
   async function player(videoId) {
     var info = null;
-    var clients = [VISIONOS, ANDROID];
+    var clients = [VISIONOS, IOS_PRODUCER];
     for (var i = 0; i < clients.length; i++) {
       info = await playerFrom(clients[i], videoId);
       if (info.status === 'OK') break;

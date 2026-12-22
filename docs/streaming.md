@@ -2,12 +2,12 @@
 
 ## Which InnerTube client (`InnerTube.player`)
 
-The same clients as NewPipeExtractor v0.26.5 (YouPipe's `docs/streaming.md`). The constants were read from its `ClientsConstants`:
+VISIONOS is the client NewPipeExtractor v0.26.5 uses (constants from its `ClientsConstants`); IOS_PRODUCER is yt-dlp's `ios_producer`:
 
 | Order | Client | Context | Used for |
 |---|---|---|---|
 | 1 | `VISIONOS` 1.02 (id 101) | `deviceMake: Apple`, `deviceModel: RealityDevice14,1`, `osName: visionOS`, `osVersion: 25.6.0.23O471`, `platform: MOBILE` | DASH (`adaptiveFormats`), live HLS (`hlsManifestUrl`) |
-| 2 | `ANDROID` 21.03.36 (id 3) | `osName: Android`, `osVersion: 15`, `androidSdkVersion: 35` | Muxed 360p (`formats`, itag 18) when VISIONOS refuses a video |
+| 2 | `IOS_PRODUCER` 0.147.945 (id 92) | `deviceMake: Apple`, `deviceModel: iPhone16,2`, `osName: iPhone`, `osVersion: 18.3.2.22D82` | DASH (H.264 up to 1080p, AAC) and live HLS when VISIONOS refuses a video |
 
 **Why VISIONOS** (probed 2026-10-28, from Ireland, signed out):
 - Its formats carry plain `url`s: no `signatureCipher`, no `n` parameter, no `pot`.
@@ -21,13 +21,14 @@ The same clients as NewPipeExtractor v0.26.5 (YouPipe's `docs/streaming.md`). Th
 | `IOS` | Plain URLs, but on some videos (a made-for-kids one) every range past about 1 MB gets **403**: the PO-token cap |
 | `TVHTML5` | "The page needs to be reloaded" |
 | `WEB_EMBEDDED_PLAYER` | "This video is unavailable" |
-| `ANDROID` adaptive formats | No plain URL, so only its muxed stream is used |
+| `ANDROID` | No plain URL; since 2026-12 no muxed stream (itag 18) either |
 
-**Made-for-kids videos:** VISIONOS answers `UNPLAYABLE` "This video is not available". The ANDROID fallback plays them at 360p.
+**Made-for-kids videos:** VISIONOS answers `UNPLAYABLE` "This video is not available". IOS_PRODUCER plays them, without captions or storyboards.
 
 **An old `visitorData` cuts streams off** (2026-12-22, on the Samsung TV): with the one stored on the TV, `/player` answered OK, but for 2 of 3 videos every range from 50% of the file on got **403** (0% and 2% gave 206). With a new `visitor_id` all of them gave 206, twice in a row; the sign-in cookies made no difference. So when Shaka reports a 403, `Watch.recover` gets a new `visitorData`, resolves the video again and goes on from the same place, once per video.
 
-**The muxed fallback is gone** (2026-12-22): ANDROID's `/player` answers OK but with no `formats` (itag 18) and no plain adaptive URLs, so made-for-kids videos don't play on Samsung.
+**Why IOS_PRODUCER** (2026-12-22; until then the fallback was ANDROID's muxed 360p, which YouTube stopped sending): on the Samsung TV, 13 of 13 made-for-kids videos gave H.264 up to 1080p and AAC, and every range from 0% to 95% of the files returned 206, so there's no 1 MB cap. Kids' live streams have an HLS URL. `WEB`, `MWEB`, `TVHTML5`, `ANDROID_VR` and the KIDS clients all refused the test video.
+- **Android:** NewPipeExtractor (v0.26.5, and v0.27.2 too) has no such fallback, so `StreamExtractorChannel` asks `IosProducer.kt` when NewPipe finds no stream; the metadata, captions and storyboards still come from NewPipe. Remove it when NewPipe adds the client (its pull requests 1597 and 1600).
 
 ## The DASH manifest (`Manifest.build`)
 
@@ -43,7 +44,7 @@ The same shape as YouPipe's manifest builder:
 |---|---|---|
 | VOD with plain DASH formats | **Shaka Player 4.16** (MSE) | ABR, SegmentBase/sidx, seeking |
 | Live (`isLive` + `hlsManifestUrl`) | **hls.js 1.7** (full build, MSE) | The video renditions are MPEG-TS, but the audio is an **alternate rendition** (`EXT-X-MEDIA`, itags 233 HE-AAC and 234 AAC-LC), **packed ADTS AAC with an ID3 PRIV timestamp**. Shaka parses both as TS: video buffers, audio never appends, playback never starts. hls.js handles packed audio. Its **light build leaves out alternate audio**, so with it live played without sound (found on the TV, 2026-10-29); the self test now fails a stream without sound (`Player.hasAudio`) |
-| Muxed (ANDROID itag 18) | `<video src>` | Progressive MP4. Media elements need no CORS |
+| Muxed (itag 18, if a response has only that) | `<video src>` | Progressive MP4. Media elements need no CORS |
 
 Only one engine owns the `<video>` at a time: Shaka is attached for a VOD and detached in `Player.stop()`.
 

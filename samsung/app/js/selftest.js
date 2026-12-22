@@ -6,7 +6,7 @@ var SelfTest = (function () {
     ['aqz-KE-bpKQ', 'Big Buck Bunny, 1080p60, 10 min'],
     ['dQw4w9WgXcQ', 'music video, 3.5 min'],
     ['9bZkp7q19f0', 'music video, 4 min'],
-    ['Scm5tqflAjE', 'made for kids: VISIONOS refuses it, ANDROID muxed 360p'],
+    ['Scm5tqflAjE', 'made for kids: VISIONOS refuses it, IOS_PRODUCER plays it'],
   ];
   var running = false;
 

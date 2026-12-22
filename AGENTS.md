@@ -14,8 +14,8 @@ Decisions that are easy to break by accident:
 - **Everything runs on the TV.** InnerTube calls and stream playback go from the TV's own IP. Stream URLs are bound to the IP that requested them, so a server can't extract them for the TV. A host may serve the website and releases, never YouTube traffic.
 - **Tokens and personal data stay on the TV.** Nothing about the user is sent to our servers.
 - **A feature goes in both apps,** with the same design (docs/ui.md) and the same stored data (docs/data.md).
-- **Samsung streams come from the VISIONOS client, with ANDROID's muxed 360p as the fallback** (docs/streaming.md). These are the clients NewPipeExtractor v0.26.5 uses, and their URLs need no cipher, `n` parameter or PO token. Don't switch to IOS (its URLs stop at about 1 MB on some videos) or to WEB/TVHTML5 (cipher, PO token) without testing past 1 MB.
-- **Android streams come from NewPipeExtractor** through the copied YouPipe Kotlin channel; each stream source plays with its own client's User-Agent (YouPipe's docs/streaming.md).
+- **Samsung streams come from the VISIONOS client, with IOS_PRODUCER as the fallback** for made-for-kids videos (docs/streaming.md). Their URLs need no cipher, `n` parameter or PO token. Don't switch to IOS (its URLs stop at about 1 MB on some videos) or to WEB/TVHTML5 (cipher, PO token) without testing past 1 MB.
+- **Android streams come from NewPipeExtractor** through the copied YouPipe Kotlin channel, with the same IOS_PRODUCER fallback (`IosProducer.kt`); each stream source plays with its own client's User-Agent (YouPipe's docs/streaming.md).
 - **Shaka Player plays VOD DASH; hls.js plays live HLS** on Samsung. YouTube's live audio is packed ADTS AAC, which Shaka misreads as TS (docs/streaming.md).
 - **Only newer TVs:** Tizen 7.0+ (Chromium 94), Android 10+ (docs/platforms.md). Keep the Samsung JavaScript within Chromium 94. Use plain scripts, not ES modules: a packaged Tizen app loads them from the file system.
 - **The UI must match YouTube for TV** (not YouTube Android), with YouPipe branding. Never ship YouTube logos or YouTube Sans.

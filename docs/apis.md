@@ -12,7 +12,7 @@ All calls go straight from the TV; they're signed out unless the user signs in (
 | `POST browse` `{browseId: VL<id>}` | `InnerTube.playlist`, `playlistMore` | `playlist`, `browseContinuation` | WEB |
 | `POST next` `{videoId}` | `InnerTube.next` (details, chapters, related, comments token), `nextMore` | `related`, `nextContinuation` | WEB |
 | `POST next` `{continuation}` | `InnerTube.comments` | `comments`, `commentsContinuation` | WEB. Comment entities in `frameworkUpdates` |
-| `POST player` | `InnerTube.player` | (NewPipeExtractor) | Samsung: VISIONOS, then ANDROID (streaming.md). Streams, captions, storyboards |
+| `POST player` | `InnerTube.player` | (NewPipeExtractor), then `IosProducer.streams` | Samsung: VISIONOS, then IOS_PRODUCER; Android: IOS_PRODUCER when NewPipe has no stream (streaming.md). Streams, captions, storyboards |
 | `POST account/account_menu` | | `accountInfo` | Signed in: name, photo |
 | `POST browse` `{browseId: FEwhat_to_watch}` | | `home`, `browseContinuation` | Signed in: the Recommended row |
 | `POST browse` `{browseId: FEhistory \| FEplaylist_aggregation \| FEchannels}`, `POST guide` | | `accountFeed`, `subscribedChannels` | Signed in: Library rows, import |

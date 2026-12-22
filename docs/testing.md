@@ -25,7 +25,7 @@ npm run dev
 - **Self test:** http://localhost:8090/?selftest, or Settings → Run the self test. Each result is logged as `SELFTEST|<case>|PASS|FAIL|<detail>`; test plays don't go into the history. It runs:
   - `visitor_id`, a search and a watch page (`next`);
   - 3 VODs played from 75% of their length through the player screen, so well past the 1 MB cap;
-  - a made-for-kids video (the ANDROID muxed fallback);
+  - a made-for-kids video (the IOS_PRODUCER fallback);
   - a live stream found through the Live search filter.
 - **The proxy stands in for the TV.** A desktop browser enforces CORS, so every call goes through `/proxy` (streaming.md), which allows the same hosts as `config.xml`. A pass here doesn't prove the TV's access policy; only a TV run does.
 - 2026-10-29: 8/8 in desktop Chromium 152, and every screen checked by hand with the keyboard (Home, Search, player with storyboard previews, info, comments and captions, channel, playlist with queue, Subscriptions, Library, Settings).
@@ -70,7 +70,7 @@ From `samsung/`:
 - 2026-10-30: Up next's Left and Right at a row's ends on the TV, driven through the Web Inspector (`tv-selftest.mjs <port> "<expression>"` dispatching keydown events): focus stays on the card and Up next stays open.
 - 2026-11-25: Home's rows on the TV (UE43CU7020, Tizen 9.0), the same way: Right in the first row, Down, then Left opens the menu (it used to land on the first row's off-screen cards), Right returns to the second row's card, each row keeps its own position, and Right stops at a row's last card. Self test 8/8.
 - 2026-11-25: the player's buttons on the TV, the same way: on v1.0.7 Left from Like dropped into Up next (its first card was nearer than Next, past the gap between the groups); now Play → Right → Right → Left returns to Next, and Left/Right stop at Previous and the channel button. The Android emulator never had it.
-- 2026-12-22: on the TV (UE43CU7020) with an old stored `visitorData`, 2 VODs stuck on 403s (5/8); with the stream recovery (streaming.md) 7/8. The made-for-kids case fails everywhere: YouTube no longer returns the muxed stream.
+- 2026-12-22: on the TV (UE43CU7020) with an old stored `visitorData`, 2 VODs stuck on 403s (5/8); with the stream recovery (streaming.md) 7/8. The made-for-kids case failed everywhere, since YouTube no longer returns the muxed stream; with IOS_PRODUCER 8/8 (kids at 1080p).
 
 ## Android TV app
 
@@ -97,6 +97,7 @@ From `android/`: the library's JSON shapes and the WebVTT caption parser (`test/
 - 2026-11-25: the same row steps as on the Samsung TV (Right in the first row, Down, Left, Right, Up): Left opens the menu, Right returns to the second row's first card, Up returns to the first row's second card. The Android app never had Samsung's bug: each row is one focus stop. A quick-booted emulator had no network (Home showed only Continue watching); a cold boot (`-no-snapshot-load`) fixed it.
 - 2026-11-29: the video on its own SurfaceView behind a transparent Flutter UI (`VideoSurface.kt`): DASH plays under the controls, the controls fade out with nothing left over the video, the next video from Up next starts black and then plays, Back returns to Home with no video showing. The controls now hide once a slow-loading video starts. Memory with the same video playing: about 357–361 MB PSS, against 372–378 MB with the platform view. The channel page over the player covers the video, and Back returns to it playing.
 - 2026-11-29: Right along the player's buttons now reaches the channel button. From Like it used to move focus to the screen's own key-catching node (its full-screen rect, centred mid-screen, was the nearest candidate), so no button showed focus; that node now skips traversal.
+- 2026-12-22: on a Fire TV Stick (AFTKM, 32-bit), a made-for-kids video (NO_STREAMS before), a kids' live stream and a normal video play with the IOS_PRODUCER fallback. A release from GitHub stays installed next to a test build with a temporary `applicationId`.
 
 ### On a TV
 

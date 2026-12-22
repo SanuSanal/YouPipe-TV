@@ -7,11 +7,10 @@ Two apps, each running fully on its TV. They share the design ([ui.md](ui.md)), 
 ```
 Samsung TV: Tizen web app (samsung/app)
   ├─ InnerTube (js/yt/innertube.js, parse.js) ── www.youtube.com/youtubei/v1
-  │     WEB: search, browse, next, comments · VISIONOS/ANDROID: player (streams, captions, storyboards)
+  │     WEB: search, browse, next, comments · VISIONOS/IOS_PRODUCER: player (streams, captions, storyboards)
   ├─ Player (js/player/player.js, watch.js)
   │     VOD  → Manifest (js/yt/manifest.js) → Shaka Player (MSE) ── googlevideo, DASH SegmentBase ranges
   │     live → hls.js (MSE) ── manifest.googlevideo.com HLS
-  │     kids → <video src> muxed 360p (ANDROID)
   ├─ Data (js/data/): settings, library, subscriptions feed, Home rows ── localStorage
   └─ UI (js/ui/, js/screens/) ── 1920×1080 stage, remote keys, spatial focus
 
@@ -46,7 +45,7 @@ GitHub Pages serves the website and GitHub Releases the packages ([release.md](r
    - Cloudflare restricts serving video it doesn't host.
    - Workers have no JVM for NewPipeExtractor and block `eval` for player JS.
    - All users would share Cloudflare's datacenter IPs, which YouTube bot-checks more often.
-2. **No NewPipeExtractor on Samsung.** Tizen has no JVM. The Samsung app reuses what NewPipe does instead: the same InnerTube clients (VISIONOS for DASH, ANDROID for muxed), called from JavaScript (streaming.md). This reverses YouPipe's "streams from NewPipeExtractor" for the Samsung app only.
+2. **No NewPipeExtractor on Samsung.** Tizen has no JVM. The Samsung app reuses what NewPipe does instead: the same InnerTube clients (VISIONOS for DASH), plus IOS_PRODUCER for made-for-kids videos, called from JavaScript (streaming.md). This reverses YouPipe's "streams from NewPipeExtractor" for the Samsung app only.
 3. **A plain web app on Samsung, no framework or build step.** Classic `<script>` files: ES modules don't load from a packaged app's file system, and the code stays within Chromium 94 (platforms.md).
 4. **One engine per stream type on Samsung** (streaming.md): Shaka for our DASH manifest, hls.js for live, and `<video src>` for muxed.
 5. **The TV's access policy replaces CORS.** googlevideo and youtubei send no `Access-Control-Allow-Origin` for us. On Tizen, the origins listed in `config.xml` are allowed instead (verified on a Samsung TV, 2026-10-28, spike.md). In a desktop browser the dev server proxies them.

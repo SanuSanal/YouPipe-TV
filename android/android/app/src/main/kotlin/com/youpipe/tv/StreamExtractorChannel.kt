@@ -157,13 +157,20 @@ object StreamExtractorChannel {
         val duration = extractor.length
         val live = extractor.streamType == StreamType.LIVE_STREAM || extractor.streamType == StreamType.AUDIO_LIVE_STREAM
 
-        val hls = extractor.hlsUrl.takeIf { it.isNotBlank() }
+        var hls = extractor.hlsUrl.takeIf { it.isNotBlank() }
         val muxed =
             extractor.videoStreams
                 .filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.isUrl && !it.isVideoOnly }
                 .filter { it.height in 1..720 }
                 .maxByOrNull { it.height }
-        val dash = if (live || duration <= 0) null else buildDash(extractor, maxHeight, duration)
+        var dash = if (live || duration <= 0) null else buildDash(extractor, maxHeight, duration)
+        if (hls == null && muxed == null && dash == null) {
+            // Made for kids: NewPipe has the metadata but no stream (docs/streaming.md).
+            IosProducer.streams(videoId, hl, gl, maxHeight)?.let {
+                hls = it.hlsUrl
+                if (!live && it.audio != null && it.video.isNotEmpty()) dash = dashInfo(it.video, it.audio, duration)
+            }
+        }
         stage("streams")
         // NewPipe mixes clients: the muxed stream and the DASH streams can come from different ones (docs/streaming.md).
         fun client(url: String?) = url?.let { Regex("[?&]c=([A-Z_]+)").find(it)?.groupValues?.get(1) }
@@ -339,11 +346,36 @@ object StreamExtractorChannel {
                 .filter { it.hasRanges() }
                 .let { list -> list.filter { it.codec.orEmpty().contains("opus") }.ifEmpty { list } }
                 .maxByOrNull { it.bitrate } ?: return null
-        return mapOf(
+        return dashInfo(video.map { dashFormat(it) }, dashFormat(audio), duration)
+    }
+
+    private fun dashInfo(
+        video: List<DashFormat>,
+        audio: DashFormat,
+        duration: Long,
+    ): Map<String, Any?> =
+        mapOf(
             "mpd" to buildMpd(video, audio, duration),
             "heights" to video.map { it.height },
             "codec" to video.last().codec,
-            "url" to video.last().content,
+            "url" to video.last().url,
+        )
+
+    private fun dashFormat(s: Stream): DashFormat {
+        val i = s.itagItem!!
+        val video = s as? VideoStream
+        val audio = s as? AudioStream
+        return DashFormat(
+            url = s.content,
+            mimeType = s.format?.mimeType ?: if (video != null) "video/mp4" else "audio/mp4",
+            codec = (video?.codec ?: audio?.codec).orEmpty(),
+            bitrate = video?.bitrate ?: audio?.bitrate ?: 0,
+            init = i.initStart.toLong()..i.initEnd.toLong(),
+            index = i.indexStart.toLong()..i.indexEnd.toLong(),
+            width = video?.width ?: 0,
+            height = video?.height ?: 0,
+            fps = video?.fps ?: 0,
+            sampleRate = i.sampleRate,
         )
     }
 
@@ -354,16 +386,14 @@ object StreamExtractorChannel {
             .replace(">", "&gt;")
             .replace("\"", "&quot;")
 
-    private fun segmentBase(s: Stream): String {
-        val i = s.itagItem!!
-        return "<BaseURL>${xml(s.content)}</BaseURL>" +
-            "<SegmentBase indexRange=\"${i.indexStart}-${i.indexEnd}\">" +
-            "<Initialization range=\"${i.initStart}-${i.initEnd}\"/></SegmentBase>"
-    }
+    private fun segmentBase(f: DashFormat): String =
+        "<BaseURL>${xml(f.url)}</BaseURL>" +
+            "<SegmentBase indexRange=\"${f.index.first}-${f.index.last}\">" +
+            "<Initialization range=\"${f.init.first}-${f.init.last}\"/></SegmentBase>"
 
     private fun buildMpd(
-        video: List<VideoStream>,
-        audio: AudioStream,
+        video: List<DashFormat>,
+        audio: DashFormat,
         durationSeconds: Long,
     ): String =
         buildString {
@@ -371,19 +401,17 @@ object StreamExtractorChannel {
             append("<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" profiles=\"urn:mpeg:dash:profile:isoff-on-demand:2011\"")
             append(" type=\"static\" minBufferTime=\"PT1.5S\" mediaPresentationDuration=\"PT${durationSeconds}S\">")
             append("<Period>")
-            val videoMime = video.first().format?.mimeType ?: "video/mp4"
-            append("<AdaptationSet id=\"0\" contentType=\"video\" mimeType=\"$videoMime\">")
+            append("<AdaptationSet id=\"0\" contentType=\"video\" mimeType=\"${video.first().mimeType}\">")
             video.forEachIndexed { n, v ->
-                append("<Representation id=\"v$n\" codecs=\"${xml(v.codec.orEmpty())}\" bandwidth=\"${v.bitrate}\"")
+                append("<Representation id=\"v$n\" codecs=\"${xml(v.codec)}\" bandwidth=\"${v.bitrate}\"")
                 append(" width=\"${v.width}\" height=\"${v.height}\"")
                 if (v.fps > 0) append(" frameRate=\"${v.fps}\"")
                 append(">${segmentBase(v)}</Representation>")
             }
             append("</AdaptationSet>")
-            val audioMime = audio.format?.mimeType ?: "audio/mp4"
-            append("<AdaptationSet id=\"1\" contentType=\"audio\" mimeType=\"$audioMime\">")
-            append("<Representation id=\"a0\" codecs=\"${xml(audio.codec.orEmpty())}\" bandwidth=\"${audio.bitrate}\"")
-            audio.itagItem?.sampleRate?.takeIf { it > 0 }?.let { append(" audioSamplingRate=\"$it\"") }
+            append("<AdaptationSet id=\"1\" contentType=\"audio\" mimeType=\"${audio.mimeType}\">")
+            append("<Representation id=\"a0\" codecs=\"${xml(audio.codec)}\" bandwidth=\"${audio.bitrate}\"")
+            if (audio.sampleRate > 0) append(" audioSamplingRate=\"${audio.sampleRate}\"")
             append(">${segmentBase(audio)}</Representation>")
             append("</AdaptationSet></Period></MPD>")
         }
