@@ -224,7 +224,10 @@ class _ChannelScreenState extends State<ChannelScreen> {
                       child: Text('Loading…', style: TextStyle(fontSize: 26, color: Tv.text2)),
                     )
                   : _error != null
-                  ? Text("Couldn't load this channel: $_error", style: const TextStyle(fontSize: 26))
+                  ? Text(
+                      "Couldn't load this channel. ${InnerTubeException.explain(_error)}",
+                      style: const TextStyle(fontSize: 26),
+                    )
                   : selected == 'Home'
                   ? _home(page!, actions)
                   : _grid(page!, actions),

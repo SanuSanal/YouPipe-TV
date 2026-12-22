@@ -95,7 +95,7 @@ var PlaylistScreen = (function () {
         if (!s.el.hidden && !Overlay.isOpen()) Focus.set(s.firstFocus(), { instant: true });
       } catch (e) {
         Dom.clear(info);
-        info.appendChild(Screens.message("Couldn't load this playlist", e.message));
+        info.appendChild(Screens.message("Couldn't load this playlist", InnerTube.explain(e)));
         Log.add('playlist ' + item.id + ' failed: ' + e.message);
       }
     })();

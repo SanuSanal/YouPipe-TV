@@ -25,6 +25,10 @@ The same clients as NewPipeExtractor v0.26.5 (YouPipe's `docs/streaming.md`). Th
 
 **Made-for-kids videos:** VISIONOS answers `UNPLAYABLE` "This video is not available". The ANDROID fallback plays them at 360p.
 
+**An old `visitorData` cuts streams off** (2026-12-22, on the Samsung TV): with the one stored on the TV, `/player` answered OK, but for 2 of 3 videos every range from 50% of the file on got **403** (0% and 2% gave 206). With a new `visitor_id` all of them gave 206, twice in a row; the sign-in cookies made no difference. So when Shaka reports a 403, `Watch.recover` gets a new `visitorData`, resolves the video again and goes on from the same place, once per video.
+
+**The muxed fallback is gone** (2026-12-22): ANDROID's `/player` answers OK but with no `formats` (itag 18) and no plain adaptive URLs, so made-for-kids videos don't play on Samsung.
+
 ## The DASH manifest (`Manifest.build`)
 
 The same shape as YouPipe's manifest builder:

@@ -34,7 +34,12 @@ var InnerTube = (function () {
     THIS_WEEK_VIDEOS: 'EgQIAxAB',
   };
 
+  // One replacement visitorData per this long, so a blocked TV doesn't ask for one with every request.
+  var VISITOR_COOLDOWN = 5 * 60 * 1000;
+
   var visitorData = Store.get('visitorData', null);
+  var renewedAt = 0;
+  var renewing = null;
 
   function locale() {
     var s = Settings.get();
@@ -47,17 +52,63 @@ var InnerTube = (function () {
   }
 
   async function ensureVisitor() {
-    if (visitorData) return visitorData;
-    var r = await Net.postJson(BASE + 'visitor_id?prettyPrint=false', { context: context(WEB) });
-    visitorData = r.responseContext && r.responseContext.visitorData;
-    if (!visitorData) throw new Error('visitor_id returned no visitorData');
+    return visitorData || fetchVisitor();
+  }
+
+  async function fetchVisitor() {
+    var c = context(WEB);
+    delete c.client.visitorData;
+    var r = await Net.postJson(BASE + 'visitor_id?prettyPrint=false', { context: c });
+    var fresh = r.responseContext && r.responseContext.visitorData;
+    if (!fresh) throw new Error('visitor_id returned no visitorData');
+    visitorData = fresh;
     Store.set('visitorData', visitorData);
     return visitorData;
   }
 
+  /** Replaces the refused visitorData [used]; false when there's no other one to try. */
+  async function renewVisitor(used) {
+    if (visitorData !== used) return true; // another request already replaced it
+    if (!renewing) {
+      if (Date.now() - renewedAt < VISITOR_COOLDOWN) return false;
+      renewedAt = Date.now();
+      renewing = fetchVisitor()
+        .then(
+          () => true,
+          (e) => {
+            Log.add('new visitor_id failed: ' + e.message);
+            return false;
+          },
+        )
+        .then((ok) => {
+          renewing = null;
+          return ok;
+        });
+    }
+    return renewing;
+  }
+
+  /** Posts to InnerTube. A 403 is retried once with a new visitorData (docs/apis.md). */
   async function post(endpoint, body, client) {
-    await ensureVisitor();
-    return Net.postJson(BASE + endpoint + '?prettyPrint=false', Object.assign({ context: context(client || WEB) }, body));
+    var send = () => Net.postJson(BASE + endpoint + '?prettyPrint=false', Object.assign({ context: context(client || WEB) }, body));
+    var used = await ensureVisitor();
+    try {
+      return await send();
+    } catch (e) {
+      Log.add(endpoint + ' failed: ' + e.message + (e.blocked ? ' (blocked as automated)' : ''));
+      if (e.status !== 403 || !(await renewVisitor(used))) throw e;
+      return send();
+    }
+  }
+
+  /** What to tell the user about a failed call (docs/ui.md); the Android app's `userMessage` says the same. */
+  function explain(e) {
+    if (e.offline) return "Couldn't reach YouTube. Check the TV's internet connection, then try again.";
+    if (e.status === 429 || (e.status === 403 && e.blocked))
+      return 'YouTube is blocking requests from this TV or network. Turn off any VPN, or try again later.';
+    if (e.status === 403) return "YouTube refused the request (403). Check the TV's date and time, turn off any VPN, then try again.";
+    if (e.status) return 'YouTube returned an error (' + e.status + '). Try again later.';
+    return 'Something went wrong. Try again.';
   }
 
   // Browse and search ---------------------------------------------------------------------------------------------
@@ -143,6 +194,7 @@ var InnerTube = (function () {
     return {
       id: videoId,
       client: client.clientName,
+      visitor: visitorData, // whose stream URLs these are: renewVisitor(info.visitor) replaces it
       status: ps.status,
       reason: ps.reason || (ps.errorScreen && Parse.text(Parse.nav(ps.errorScreen, ['playerErrorMessageRenderer', 'reason']))) || '',
       title: vd.title || '',
@@ -170,6 +222,8 @@ var InnerTube = (function () {
   return {
     FILTER: FILTER,
     ensureVisitor: ensureVisitor,
+    renewVisitor: renewVisitor,
+    explain: explain,
     search: search,
     searchMore: searchMore,
     suggestions: suggestions,

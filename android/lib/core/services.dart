@@ -24,6 +24,8 @@ abstract final class Services {
     Settings.init();
     Updates.init();
     yt.visitorData = Store.instance.get<String>('visitorData');
+    yt.onVisitorData = (v) => Store.instance.set('visitorData', v);
+    yt.log = (m) => debugPrint('YouPipe: InnerTube $m');
     applyLocale();
     Settings.instance.addListener(applyLocale);
     player = PlayerService(infos);

@@ -19,6 +19,12 @@ All calls go straight from the TV; they're signed out unless the user signs in (
 | `POST like/like`, `like/removelike`, `subscription/subscribe`, `subscription/unsubscribe`, `browse/edit_playlist` (`WL`) | | `like`, `subscribe`, `editPlaylist` | Signed in: sync from `Library.remoteSync` |
 | `GET www.youtube.com/feeds/videos.xml?channel_id=` | `ChannelFeed.latest` | `SubsFeed.latest` | Subscriptions feed; 404 for some channels, then the Videos tab (data.md) |
 
+**A 403 from InnerTube** (2026-12-22):
+- **Both apps** log the refusal, get a new `visitor_id` (at most once in 5 minutes, stored as `yp.visitorData`) and send the call once more.
+- **Samsung, a refused stream:** the same renewal, then the video is resolved again (streaming.md).
+- **Android, signed in:** if that's refused too, `search`, `next` and channel pages are sent once without the sign-in. The account's own lists, playlists, continuations of `browse` and changes (likes, subscriptions) aren't: signed out they'd mean something else.
+- **The `Origin` header matters.** Probed from a PC: `https://www.youtube.com`, `null` or none gets 200; `file://`, `http://localhost:8090` and `app://…` get a 403 "Sorry…" page ("automated queries") on every InnerTube host. The packaged Tizen app sends **no** `Origin` (seen through the Web Inspector on the TV, Tizen 9.0), so it isn't affected; it does send youtube.com's cookies once signed in.
+
 Signed in on Android, every InnerTube call carries the session cookie and `Authorization: SAPISIDHASH` (account.md).
 
 ## youtube.com pages (Samsung, signed in)

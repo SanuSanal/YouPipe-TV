@@ -102,7 +102,9 @@ class _SearchScreenState extends State<SearchScreen> {
         WidgetsBinding.instance.addPostFrameCallback((_) => _results.requestFocus());
       }
     } catch (e) {
-      if (mounted) setState(() => _heading = "Couldn't search: $e");
+      debugPrint('YouPipe: search failed: $e');
+      if (!mounted || seq != _seq) return;
+      setState(() => _heading = "Couldn't search. ${InnerTubeException.explain(e)}");
     }
   }
 

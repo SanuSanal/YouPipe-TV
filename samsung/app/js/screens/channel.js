@@ -133,7 +133,7 @@ var ChannelScreen = (function () {
         }
       } catch (e) {
         Dom.clear(body);
-        body.appendChild(Screens.message("Couldn't load this channel", e.message, { label: 'Try again', onSelect: () => load(params, title) }));
+        body.appendChild(Screens.message("Couldn't load this channel", InnerTube.explain(e), { label: 'Try again', onSelect: () => load(params, title) }));
         Log.add('channel ' + channel.id + ' failed: ' + e.message);
         if (!s.el.hidden) Router.focusScreen();
       }

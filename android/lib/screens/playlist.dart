@@ -101,7 +101,10 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(Tv.pad, 72, 48, 0),
                 child: _error != null
-                    ? Text("Couldn't load this playlist: $_error", style: const TextStyle(fontSize: 26))
+                    ? Text(
+                        "Couldn't load this playlist. ${InnerTubeException.explain(_error)}",
+                        style: const TextStyle(fontSize: 26),
+                      )
                     : p == null
                     ? const Text('Loading…', style: TextStyle(fontSize: 26, color: Tv.text2))
                     : Column(

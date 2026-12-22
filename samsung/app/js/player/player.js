@@ -10,6 +10,7 @@ var Player = (function () {
   var hls = null;
   var engine = null; // 'dash' | 'hls' | 'muxed'
   var muxedHeight = 0;
+  var onRefused = null; // called when YouTube refuses the playing stream (403)
   var hlsAudio = false; // whether hls.js made an audio buffer (live)
 
   async function init() {
@@ -27,7 +28,10 @@ var Player = (function () {
       abr: { enabled: true, defaultBandwidthEstimate: 8e6 },
     });
     if (Net.viaProxy) useDevProxy();
-    shakaPlayer.addEventListener('error', (e) => Log.add('shaka error ' + describe(e.detail)));
+    shakaPlayer.addEventListener('error', (e) => {
+      Log.add('shaka error ' + describe(e.detail));
+      if (isRefused(e.detail) && onRefused) onRefused();
+    });
     shakaPlayer.addEventListener('adaptation', () => Log.add('quality ' + quality()));
     return video;
   }
@@ -47,9 +51,14 @@ var Player = (function () {
     );
   }
 
+  /** Shaka's BAD_HTTP_STATUS with a 403, from an error event or a failed load. */
+  function isRefused(err) {
+    return !!err && err.code === 1001 && !!err.data && err.data[1] === 403;
+  }
+
   function describe(err) {
     if (!err) return '?';
-    return 'code=' + err.code + ' category=' + err.category + (err.data ? ' ' + JSON.stringify(err.data).slice(0, 200) : '');
+    return 'code=' + err.code + ' category=' + err.category + (err.code === 1001 && err.data ? ' HTTP ' + err.data[1] : '') + (err.data ? ' ' + JSON.stringify(err.data).slice(0, 200) : '');
   }
 
   /** The highest height to play: the Video quality setting, at most 1080p. */
@@ -197,6 +206,9 @@ var Player = (function () {
   return {
     init: init,
     load: load,
+    isRefused: isRefused,
+    /** [fn] runs each time YouTube refuses a segment of the playing video (403); Shaka keeps retrying meanwhile. */
+    setOnRefused: (fn) => (onRefused = fn),
     stop: stop,
     quality: quality,
     hasAudio: hasAudio,

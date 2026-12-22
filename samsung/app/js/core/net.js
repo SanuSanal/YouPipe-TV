@@ -17,11 +17,14 @@ var Net = (function () {
       if (!r.ok) {
         var err = new Error('HTTP ' + r.status + ' from ' + u.split('?')[0]);
         err.status = r.status;
+        // Google's "Sorry…" page: it takes the request for an automated one.
+        err.blocked = (await r.text().catch(() => '')).indexOf('automated queries') >= 0;
         throw err;
       }
       return r;
     } catch (e) {
-      if (e.name === 'AbortError') throw new Error('Timed out: ' + u.split('?')[0]);
+      if (e.name === 'AbortError') e = new Error('Timed out: ' + u.split('?')[0]);
+      if (!e.status) e.offline = true; // no answer at all
       throw e;
     } finally {
       clearTimeout(timer);

@@ -160,8 +160,17 @@ var Watch = (function () {
       if (!ui.channelLine.textContent) ui.channelLine.textContent = info.channel;
       var start =
         opts.start != null ? opts.start : opts.startFraction != null ? Math.floor(info.lengthSeconds * opts.startFraction) : resumePoint(item.id, info);
-      await Player.load(info, start);
+      st.start = start;
+      Player.setOnRefused(() => {
+        if (state === st) recover(st).catch((e) => fail(st, e));
+      });
+      await Player.load(info, start).catch((e) => {
+        // Refused while loading, or interrupted by the recovery's own load: the recovery decides.
+        if (!st.recovery && !Player.isRefused(e)) throw e;
+        return recover(st);
+      });
       if (st.dead) return;
+      st.loaded = true;
       // play() only settles once frames flow, so don't wait on it (a stalled stream would hang the caller).
       Player.video.play().catch((e) => Log.add('play(): ' + e.message));
       if (start && opts.start == null && opts.startFraction == null) Overlay.toast('Resuming from ' + Format.time(start));
@@ -183,13 +192,46 @@ var Watch = (function () {
       }
       await metaPromise;
     } catch (e) {
-      if (st.dead) return;
-      Log.add('play ' + item.id + ' failed: ' + e.message);
-      s.el.classList.remove('loading');
-      s.el.classList.add('failed');
-      ui.error.textContent = "Couldn't play this video. " + e.message;
-      showControls(true);
+      fail(st, e);
     }
+  }
+
+  function fail(st, e) {
+    if (st.dead || st.failed) return;
+    st.failed = true;
+    Log.add('play ' + st.item.id + ' failed: ' + (e.message || e));
+    s.el.classList.remove('loading');
+    s.el.classList.add('failed');
+    ui.error.textContent = "Couldn't play this video. " + (e.status || e.offline ? InnerTube.explain(e) : e.message);
+    showControls(true);
+  }
+
+  /**
+   * YouTube refused the stream partway (403). An old visitorData still gets stream URLs, but they stop after the first
+   * part of the file (docs/streaming.md), so the video is resolved again with a new one and goes on where it was.
+   * Once per video; refused again, it says so.
+   */
+  function recover(st) {
+    if (st.recovery) {
+      if (!st.recovered) return st.recovery;
+      Player.stop();
+      return Promise.reject(Object.assign(new Error('stream refused again'), { status: 403 }));
+    }
+    st.recovery = (async () => {
+      var at = st.loaded ? Player.video.currentTime : st.start;
+      var paused = st.loaded && Player.video.paused;
+      Log.add('stream refused at ' + Math.round(at) + ' s: resolving again with a new visitorData');
+      s.el.classList.add('loading');
+      if (!(await InnerTube.renewVisitor(st.info.visitor))) throw Object.assign(new Error('stream refused'), { status: 403 });
+      var info = await InnerTube.player(st.item.id);
+      if (st.dead) return;
+      if (info.status !== 'OK') throw new Error(info.reason || info.status);
+      st.info = info;
+      await Player.load(info, at);
+      st.recovered = true;
+      if (!st.dead && !paused) Player.video.play().catch((e) => Log.add('play(): ' + e.message));
+    })();
+    return st.recovery;
   }
 
   function resumePoint(id, info) {

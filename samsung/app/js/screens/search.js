@@ -77,7 +77,8 @@ var SearchScreen = (function () {
         var f = Focus.current;
         if (first && (!f || !f.isConnected || right.contains(f))) Focus.set(first);
       } catch (e) {
-        status.textContent = "Couldn't search: " + e.message;
+        Log.add('search failed: ' + e.message);
+        status.textContent = "Couldn't search. " + InnerTube.explain(e);
       }
     }
 
