@@ -73,3 +73,7 @@ Releases are built by GitHub Actions from a `vMAJOR.MINOR.PATCH` tag ([docs/rele
 ## Disclaimer
 
 YouPipe TV is not affiliated with, endorsed by or sponsored by YouTube, Google or Samsung. YouTube is a trademark of Google LLC; Samsung and Tizen are trademarks of Samsung Electronics.
+
+## License
+
+YouPipe TV is free software under the [GNU General Public License v3.0](LICENSE). The third-party libraries it uses keep their own licenses.

@@ -2,6 +2,7 @@
   "name": "youpipe-tv",
   "version": "0.1.0",
   "private": true,
+  "license": "GPL-3.0-only",
   "description": "YouPipe TV for Samsung TVs: a Tizen web app",
   "scripts": {
     "postinstall": "node tools/vendor.mjs",
