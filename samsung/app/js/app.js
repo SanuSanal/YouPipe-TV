@@ -154,12 +154,14 @@ var App = (function () {
         if (now !== was) Sidenav.go('home', { fresh: true });
         // Newly signed in, or found signed in after the app's storage was cleared: bring the account's things over.
         if (now && (returning === 'in' || !was)) {
-          Overlay.toast('Signed in to YouTube');
+          Overlay.toast(Account.name() ? 'Signed in as ' + Account.name() : 'Signed in to YouTube');
           AccountScreen.importAll();
         } else if (returning === 'in') {
           Overlay.toast("Not signed in: the sign-in on Google's page didn't finish", 5000);
         } else if (returning === 'out') {
           Overlay.toast(now ? "Still signed in: the sign-out on Google's page didn't finish" : 'Signed out', 5000);
+        } else if (was && !now) {
+          Overlay.toast('Your YouTube sign-in has expired. Sign in again from Account.', 5000);
         }
       })
       .catch((e) => Log.add('account check failed: ' + e.message));

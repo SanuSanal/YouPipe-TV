@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -22,8 +23,17 @@ class Account extends ChangeNotifier {
   static const _channel = MethodChannel('youpipe/account');
   static const _cookieKey = 'yt_cookie';
 
-  /// The signed-in account's name and photo; null until loaded (or when offline).
+  /// [info] as JSON.
+  static const _infoKey = 'yt_account';
+
+  /// The signed-in account's name and photo, remembered from the last time; null until first loaded.
   AccountInfo? info;
+
+  /// True while [loadInfo] runs.
+  bool loadingInfo = false;
+
+  /// YouTube no longer accepts the session, so requests are answered as if signed out.
+  bool expired = false;
 
   /// True while [import] runs.
   bool importing = false;
@@ -37,16 +47,38 @@ class Account extends ChangeNotifier {
       debugPrint('YouPipe: stored sign-in unreadable: $e');
     }
     Library.instance.remoteSync = _sync;
-    if (signedIn) unawaited(_loadInfo());
+    if (!signedIn) return;
+    try {
+      info = AccountInfo.fromJson(jsonDecode(await _storage.read(key: _infoKey) ?? 'null'));
+    } catch (e) {
+      debugPrint('YouPipe: remembered account unreadable: $e');
+    }
+    unawaited(loadInfo());
   }
 
-  Future<void> _loadInfo() async {
+  /// Asks YouTube who's signed in. Offline or on an error the account stays as it was.
+  Future<void> loadInfo() async {
+    final cookie = Services.yt.cookie;
+    loadingInfo = true;
+    notifyListeners();
+    AccountInfo? loaded;
+    var ended = false;
     try {
-      info = await Services.yt.accountInfo();
-      notifyListeners();
+      loaded = await Services.yt.accountInfo();
+      if (loaded == null) debugPrint('YouPipe: YouTube named no account');
+    } on SessionExpired {
+      debugPrint('YouPipe: the sign-in has expired');
+      ended = true;
     } catch (e) {
       debugPrint('YouPipe: account info failed: $e');
     }
+    // Signed out, or in again, meanwhile.
+    if (Services.yt.cookie != cookie) return;
+    loadingInfo = false;
+    expired = ended;
+    if (loaded != null) info = loaded;
+    notifyListeners();
+    if (loaded != null) await _storage.write(key: _infoKey, value: jsonEncode(loaded.toJson()));
   }
 
   /// Opens Google's sign-in page; true once signed in, false when the user backed out.
@@ -54,17 +86,22 @@ class Account extends ChangeNotifier {
     final cookie = await _channel.invokeMethod<String>('signIn');
     if (!isSignedInCookie(cookie)) return false;
     await _storage.write(key: _cookieKey, value: cookie);
+    await _storage.delete(key: _infoKey);
     Services.yt.cookie = cookie;
-    notifyListeners();
-    await _loadInfo();
+    info = null;
+    expired = false;
+    await loadInfo();
     return true;
   }
 
   /// Forgets the session on the TV. The library on the TV stays.
   Future<void> signOut() async {
     await _storage.delete(key: _cookieKey);
+    await _storage.delete(key: _infoKey);
     Services.yt.cookie = null;
     info = null;
+    loadingInfo = false;
+    expired = false;
     await _channel.invokeMethod<bool>('clear').catchError((Object e) {
       debugPrint('YouPipe: clearing cookies failed: $e');
       return false;

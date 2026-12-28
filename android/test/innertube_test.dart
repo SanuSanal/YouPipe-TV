@@ -98,6 +98,16 @@ void main() {
     expect(fake.endpoints, ['search', 'visitor_id', 'search']);
   });
 
+  test('the account: named by the menu, else by the accounts list; a logged-out answer means it expired', () async {
+    const list = '{"contents":[{"accountItem":{"accountName":{"simpleText":"Me"},"isSelected":true}}]}';
+    final (yt, fake) = _tube((r) => (200, r.uri.path.endsWith('accounts_list') ? list : '{}'));
+    expect((await yt.accountInfo())?.name, 'Me');
+    expect(fake.endpoints, ['account_menu', 'accounts_list']);
+
+    final (out, _) = _tube((_) => (200, '{"responseContext":{"mainAppWebResponseContext":{"loggedOut":true}}}'));
+    await expectLater(out.accountInfo(), throwsA(isA<SessionExpired>()));
+  });
+
   test('other errors are not retried', () async {
     final (yt, fake) = _tube((_) => (500, '{"error":{"message":"Backend"}}'));
     await expectLater(

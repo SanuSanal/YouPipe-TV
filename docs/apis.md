@@ -13,7 +13,7 @@ All calls go straight from the TV; they're signed out unless the user signs in (
 | `POST next` `{videoId}` | `InnerTube.next` (details, chapters, related, comments token), `nextMore` | `related`, `nextContinuation` | WEB |
 | `POST next` `{continuation}` | `InnerTube.comments` | `comments`, `commentsContinuation` | WEB. Comment entities in `frameworkUpdates` |
 | `POST player` | `InnerTube.player` | (NewPipeExtractor), then `IosProducer.streams` | Samsung: VISIONOS, then IOS_PRODUCER; Android: IOS_PRODUCER when NewPipe refuses the video or has no stream (streaming.md). Streams, captions, storyboards |
-| `POST account/account_menu` | | `accountInfo` | Signed in: name, photo |
+| `POST account/account_menu`, then `account/accounts_list` if it names no account | | `accountInfo` | Signed in: name, handle, photo. `loggedOut: true` means the session expired |
 | `POST browse` `{browseId: FEwhat_to_watch}` | | `home`, `browseContinuation` | Signed in: the Recommended row |
 | `POST browse` `{browseId: FEhistory \| FEplaylist_aggregation \| FEchannels}`, `POST guide` | | `accountFeed`, `subscribedChannels` | Signed in: Library rows, import |
 | `POST like/like`, `like/removelike`, `subscription/subscribe`, `subscription/unsubscribe`, `browse/edit_playlist` (`WL`) | | `like`, `subscribe`, `editPlaylist` | Signed in: sync from `Library.remoteSync` |
@@ -32,6 +32,7 @@ Signed in on Android, every InnerTube call carries the session cookie and `Autho
 | Call | Samsung | Notes |
 |---|---|---|
 | `GET www.youtube.com/`, `/feed/history`, `/feed/playlists`, `/feed/channels`, `/playlist?list=WL\|LL` (`app=desktop&persist_app=1`, `credentials: 'include'`) | `Account.check`, `recommended`, `history`, `playlists`, `subscriptions`, `playlist` | `ytInitialData` from the HTML; about 1 MB each |
+| `GET www.youtube.com/getAccountSwitcherEndpoint` (`credentials: 'include'`) | `Account.check` | The selected account's name, handle and photo: JSON after a `)]}'` line, about 4 KB |
 | Navigation to `accounts.google.com/ServiceLogin…` and `accounts.google.com/Logout` | `Account.signIn`, `signOut` | The page loads from google.com, gstatic.com, googleapis.com (`<access>`); no `tizen:allow-navigation` (account.md) |
 
 ## Media

@@ -12,7 +12,7 @@ var Account = (function () {
     '%26next%3Dhttps%253A%252F%252Fwww.youtube.com%252F%253Fapp%253Ddesktop&hl=en';
   var LOGOUT_URL = 'https://accounts.google.com/Logout?continue=https%3A%2F%2Fwww.youtube.com%2F%3Fapp%3Ddesktop';
 
-  // {signedIn, photo, at}: what the last check found, so the menu shows the account before the check returns.
+  // {signedIn, name, handle, photo, at}: what the last check found, so the menu shows the account before the check returns.
   var state = Store.get('account', null) || { signedIn: false };
   var listeners = [];
   var home = null; // the account's Home from the last check: {at, items}
@@ -34,6 +34,14 @@ var Account = (function () {
 
   function photo() {
     return state.photo || null;
+  }
+
+  function name() {
+    return state.name || null;
+  }
+
+  function handle() {
+    return state.handle || null;
   }
 
   /**
@@ -70,6 +78,12 @@ var Account = (function () {
     return null;
   }
 
+  /** The account's {name, handle, photo}, from youtube.com's account switcher (JSON after a `)]}'` line). */
+  async function who() {
+    var t = await Net.getText('https://www.youtube.com/getAccountSwitcherEndpoint', { credentials: 'include' });
+    return Parse.account(JSON.parse(t.slice(t.indexOf('{'))));
+  }
+
   function videos(data) {
     return Parse.flatten(Parse.page(data).entries).filter((i) => i.type === 'video' && !i.short);
   }
@@ -79,8 +93,21 @@ var Account = (function () {
     var p = await page('/');
     Log.add('account: ' + (p.loggedIn ? 'signed in' : 'signed out'));
     if (p.loggedIn) home = { at: Date.now(), items: videos(p.data) };
-    set({ signedIn: p.loggedIn, photo: p.loggedIn ? avatarIn(p.data) : null, at: Date.now() });
-    return p.loggedIn;
+    if (!p.loggedIn) {
+      set({ signedIn: false, at: Date.now() });
+      return false;
+    }
+    var info = null;
+    try {
+      info = await who();
+      if (!info) Log.add('account: youtube.com named no account');
+    } catch (e) {
+      Log.add('account name failed: ' + e.message);
+    }
+    // Without an answer the name from the last time stays.
+    info = info || { name: name(), handle: handle() };
+    set({ signedIn: true, name: info.name, handle: info.handle, photo: avatarIn(p.data) || info.photo || null, at: Date.now() });
+    return true;
   }
 
   /** Opens Google's sign-in page in place of the app; YouPipe checks the result when it's back. */
@@ -145,6 +172,8 @@ var Account = (function () {
     onChange: onChange,
     signedIn: signedIn,
     photo: photo,
+    name: name,
+    handle: handle,
     due: due,
     check: check,
     signIn: signIn,

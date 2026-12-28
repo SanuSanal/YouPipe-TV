@@ -146,3 +146,12 @@ test('format: upload dates kept as dates, so a stored video ages', () => {
   assert.ok(Math.abs(Format.uploadDate('Dec 6, 2026', '2 hours ago') - (Date.now() - 2 * 3600e3)) < 1000);
   assert.equal(Format.uploadDate('', ''), null);
 });
+
+test('the account switcher: the selected account, wherever it sits; none when signed out', () => {
+  const item = (name, isSelected) => ({
+    accountItem: { accountName: { simpleText: name }, channelHandle: { simpleText: '@' + name }, isSelected, accountPhoto: { thumbnails: [{ url: 'https://yt3.ggpht.com/' + name, width: 108 }] } },
+  });
+  const data = { data: { actions: [{ getMultiPageMenuAction: { menu: { sections: [{ contents: [item('other', false), item('me', true)] }] } } }] } };
+  assert.deepEqual(plain(Parse.account(data)), { name: 'me', handle: '@me', photo: 'https://yt3.ggpht.com/me' });
+  assert.equal(Parse.account({ data: { responseContext: {} } }), null);
+});

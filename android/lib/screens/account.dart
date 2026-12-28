@@ -113,21 +113,35 @@ class _AccountScreenState extends State<AccountScreen> {
       );
     }
     final info = a.info;
+    final detail = a.expired
+        ? 'Your sign-in has expired'
+        : info != null
+        ? (info.handle ?? info.email)
+        : a.loadingInfo
+        ? 'Loading your account…'
+        : "Couldn't load your name and photo";
     return ListView(
       padding: const EdgeInsets.fromLTRB(Tv.pad, 120, Tv.pad, 400),
       children: [
         Row(
           children: [
-            ClipOval(child: NetImage(info?.photo, width: 128, height: 128)),
+            if (info?.photo != null)
+              ClipOval(child: NetImage(info!.photo, width: 128, height: 128))
+            else
+              const CircleAvatar(
+                radius: 64,
+                backgroundColor: Tv.surface2,
+                child: Icon(Icons.person, size: 76, color: Tv.text2),
+              ),
             const SizedBox(width: 36),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(info?.name ?? 'Signed in', style: Tv.pageTitle),
-                  if ((info?.handle ?? info?.email) != null) ...[
+                  Text(info?.name ?? (a.expired ? 'Signed out by YouTube' : 'Signed in'), style: Tv.pageTitle),
+                  if (detail != null && detail != info?.name) ...[
                     const SizedBox(height: 8),
-                    Text(info!.handle ?? info.email!, style: const TextStyle(fontSize: 26, color: Tv.text2)),
+                    Text(detail, style: const TextStyle(fontSize: 26, color: Tv.text2)),
                   ],
                 ],
               ),
@@ -136,6 +150,10 @@ class _AccountScreenState extends State<AccountScreen> {
         ),
         const SizedBox(height: 56),
         for (final item in [
+          if (a.expired)
+            PanelItem('Sign in again', sub: "Opens Google's sign-in page", icon: Icons.login, onSelect: _signIn)
+          else if (info == null && !a.loadingInfo)
+            PanelItem('Try again', sub: 'Loads your name and photo', icon: Icons.refresh, onSelect: a.loadInfo),
           PanelItem(
             'Import subscriptions and watch history',
             sub: a.importing ? 'Importing…' : (_imported ?? 'Copies them from your account to this TV'),

@@ -43,11 +43,12 @@ var Sidenav = (function () {
     });
   }
 
-  /** The account's photo once signed in; the person icon before. */
+  /** The account's photo and name once signed in; the person icon before. */
   function showAccount() {
     var photo = Account.signedIn() && Account.photo();
     var b = buttons.account;
     b.replaceChild(photo ? Dom.img(photo, 'nav-avatar') : Dom.icon('account'), b.firstChild);
+    b.lastChild.textContent = (Account.signedIn() && Account.name()) || 'Account';
   }
 
   /** Registers the factory for a section's root screen. */
