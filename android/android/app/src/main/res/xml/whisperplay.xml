@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lets YouPipe on a phone open this app on a Fire TV, through the TV's DIAL server (docs/link.md). The name must match
+     DialTv in the phone app. -->
+<whisperplay>
+    <dial>
+        <application>
+            <dialid>YouPipeTV</dialid>
+            <authorizedOrigins>
+                <origin>package:com.youpipe.app</origin>
+            </authorizedOrigins>
+        </application>
+    </dial>
+</whisperplay>

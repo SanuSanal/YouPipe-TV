@@ -67,4 +67,4 @@ Signed in on Android, every InnerTube call carries the session cookie and `Autho
 ## On the Wi-Fi
 
 - **Samsung:** `ws://127.0.0.1:8001/api/v2/channels/com.youpipe.tv.link`, the TV's own message server, for YouPipe on a phone (`link.js`, link.md).
-- **Android:** the app is the server (`link.dart`, a free port, same path) while it's on screen, and announces `_youpipe-tv._tcp` over mDNS (`PhoneLink.kt`).
+- **Android:** the app is the server (`link.dart`, a free port, same path) while it's on screen, and announces `_youpipe-tv._tcp` over mDNS (`PhoneLink.kt`). A Fire TV's own DIAL server opens the app (`whisperplay.xml`).
