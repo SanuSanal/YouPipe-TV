@@ -61,7 +61,7 @@ var AccountScreen = (function () {
               Account.check().then(
                 (ok) => {
                   if (!ok) return Overlay.toast('This TV is not signed in to YouTube');
-                  Overlay.toast('Signed in to YouTube');
+                  Overlay.toast(Account.name() ? 'Signed in as ' + Account.name() : 'Signed in to YouTube');
                   Sidenav.reset('home');
                   importAll();
                 },
@@ -92,7 +92,13 @@ var AccountScreen = (function () {
         list.appendChild(row);
       });
       Dom.append(s.content, [
-        h('div.account-head.vline', [Dom.img(Account.photo(), 'account-photo'), h('h1.page-title', { text: 'Signed in to YouTube' })]),
+        h('div.account-head.vline', [
+          Account.photo() ? Dom.img(Account.photo(), 'account-photo') : Dom.icon('account', 'account-photo'),
+          h('div', [
+            h('h1.page-title', { text: Account.name() || 'Signed in to YouTube' }),
+            h('div.account-handle', { text: Account.name() ? Account.handle() || 'Signed in to YouTube' : "Couldn't load your name" }),
+          ]),
+        ]),
         list,
       ]);
     }

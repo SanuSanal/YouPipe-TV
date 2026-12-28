@@ -19,6 +19,8 @@ YouTube for TV's own activation code (youtube.com/activate) is **not used**: it 
   - When youtube.com loads with a `SAPISID` cookie, the activity returns `CookieManager.getCookie('https://www.youtube.com')` through `youpipe/account`. CookieManager can read it although the auth cookies are HttpOnly.
   - It's stored in `flutter_secure_storage` (`yt_cookie`).
 - **Requests:** InnerTube adds `Cookie`, `Authorization: SAPISIDHASH …`, `X-Goog-AuthUser` and `X-Origin` (YouPipe's copied `lib/innertube/`).
+- **Who's signed in** (`Account.loadInfo`): `account/account_menu`, else the selected account in `account/accounts_list`. Remembered in `flutter_secure_storage` (`yt_account`), so it shows at once and offline.
+- **An expired session gets no error:** YouTube answers normally with `loggedOut: true`. `accountInfo` then throws `SessionExpired`, and the Account screen offers **Sign in again**.
 - **Sync:** likes, Watch later and subscribe/unsubscribe also go to the account (`Library.remoteSync`). This is best-effort; the TV's library stays the source of truth.
 - **Sign out:** deletes the cookie and clears the WebView's cookies.
 
@@ -38,6 +40,8 @@ YouTube for TV's own activation code (youtube.com/activate) is **not used**: it 
   - It reads their `ytInitialData`, the same JSON as an InnerTube browse response, with the existing parsers. `"LOGGED_IN":true` in the page says whether the TV is signed in.
   - Checked 2026-10-29: these pages answer the Tizen user agent with the desktop page and `ytInitialData`.
   - youtube.com sometimes sends Home as a placeholder grid (`ghostGridViewModel`) that its own script fills in, so `recommended()` fetches again when it gets fewer than 8 videos.
+- **Who's signed in:** youtube.com's pages only carry the photo, so `Account.check` also GETs `/getAccountSwitcherEndpoint`, which answers with cookies alone (checked on the TV, 2026-12-28). The name, handle and photo are kept in `yp.account`.
+- **An expired session:** the start check finds the TV signed out, and a message says to sign in again.
 - **Read-only:** likes, Watch later and subscriptions changed in YouPipe stay on the TV.
   - Lists stop at their first page; youtube.com's playlist page holds 100 videos.
   - Playlists from YouTube playlists open through signed-out InnerTube, so private playlists don't open.
@@ -45,6 +49,7 @@ YouTube for TV's own activation code (youtube.com/activate) is **not used**: it 
 
 ## What signing in adds (both apps)
 
+- **The account itself (2026-12-28):** the menu's top item shows the account's photo and name in place of "Account", the Account screen shows photo, name and handle, and "Signed in as …" follows a sign-in. A person icon stands in for a missing photo.
 - **Home:** the account's YouTube Home as the Recommended row, in place of the one built from history (data.md). Android pages through it; Samsung shows its first page.
 - **Library:** YouTube history, YouTube Watch later, YouTube liked videos and YouTube playlists rows, after the TV's own history.
 - **Import:**

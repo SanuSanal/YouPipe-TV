@@ -154,8 +154,10 @@ class _NavRailState extends State<NavRail> {
     final focused = _focused && i == _index;
     final active = s.$1 == widget.active;
     final color = focused ? Tv.focusFg : (active ? Tv.text : Tv.text2);
-    // The account's photo once signed in; the person icon before.
-    final photo = s.$1 == 'account' && Account.instance.signedIn ? Account.instance.info?.photo : null;
+    // The account's photo and name once signed in; the person icon before.
+    final a = Account.instance;
+    final info = s.$1 == 'account' && a.signedIn && !a.expired ? a.info : null;
+    final photo = info?.photo;
     return GestureDetector(
       onTap: () => widget.onOpen(s.$1),
       // The same size open or closed (only the focused one, in the open menu, has a fill), so opening lays nothing out.
@@ -179,10 +181,17 @@ class _NavRailState extends State<NavRail> {
             else
               Icon(s.$3, size: 36, color: color),
             const SizedBox(width: 28),
-            AnimatedOpacity(
-              opacity: _focused ? 1 : 0,
-              duration: Tv.slide,
-              child: Text(s.$2, style: TextStyle(fontSize: 28, color: color)),
+            Expanded(
+              child: AnimatedOpacity(
+                opacity: _focused ? 1 : 0,
+                duration: Tv.slide,
+                child: Text(
+                  info?.name ?? s.$2,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 28, color: color),
+                ),
+              ),
             ),
           ],
         ),

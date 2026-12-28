@@ -667,6 +667,23 @@ var Parse = (function () {
     return { comments: out, continuation: next, count: count };
   }
 
+  /** Who's signed in, from youtube.com's account switcher: the selected account's {name, handle, photo}, or null. */
+  function account(data) {
+    if (!data || typeof data !== 'object') return null;
+    var a = data.accountItem;
+    if (a && a.isSelected) {
+      var handle = text(a.channelHandle) || null;
+      var name = text(a.accountName) || handle;
+      return name ? { name: name, handle: handle, photo: bestImage(a.accountPhoto) } : null;
+    }
+    var keys = Object.keys(data);
+    for (var i = 0; i < keys.length; i++) {
+      var found = account(data[keys[i]]);
+      if (found) return found;
+    }
+    return null;
+  }
+
   return {
     nav: nav,
     text: text,
@@ -683,5 +700,6 @@ var Parse = (function () {
     playlistPage: playlistPage,
     watch: watch,
     comments: comments,
+    account: account,
   };
 })();

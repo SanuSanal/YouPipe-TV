@@ -196,6 +196,9 @@ img.failed {
   color: var(--text);
 }
 .nav-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   opacity: 0;
   transition: opacity var(--slide);
   will-change: opacity;
@@ -904,6 +907,11 @@ img.failed {
 }
 .account-head .page-title {
   margin: 0;
+}
+.account-handle {
+  margin-top: 8px;
+  font-size: 26px;
+  color: var(--text-2);
 }
 .account-photo {
   width: 128px;
