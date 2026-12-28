@@ -5,6 +5,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../core/account.dart';
 import '../core/updates.dart';
+import '../player/link.dart';
 import '../screens/account.dart';
 import '../screens/home.dart';
 import '../screens/library.dart';
@@ -210,6 +211,10 @@ class ShellState extends State<Shell> {
     ('library', 'Library', Icons.video_library_outlined),
     ('settings', 'Settings', Icons.settings_outlined),
   ];
+
+  /// The app's one Shell, while it's built.
+  static ShellState? current;
+
   static const _keys = ['account', 'search', 'home', 'subscriptions', 'library', 'settings'];
 
   /// The sections with the top bar above them.
@@ -231,6 +236,8 @@ class ShellState extends State<Shell> {
   @override
   void initState() {
     super.initState();
+    current = this;
+    Link.instance.start();
     FocusManager.instance.addListener(_remember);
     Splash.finished.addListener(_offerUpdate);
   }
@@ -252,6 +259,7 @@ class ShellState extends State<Shell> {
 
   @override
   void dispose() {
+    if (current == this) current = null;
     FocusManager.instance.removeListener(_remember);
     Splash.finished.removeListener(_offerUpdate);
     _nav.dispose();

@@ -11,6 +11,7 @@ import '../core/services.dart';
 import '../core/settings.dart';
 import '../innertube/innertube.dart';
 import '../player/captions.dart';
+import '../player/link.dart';
 import '../player/video_info.dart';
 import '../ui/actions.dart';
 import '../ui/cards.dart';
@@ -25,26 +26,54 @@ import '../ui/theme.dart';
 ///   row of buttons; and below it Up next (the queue, or related videos) as a grid, 3 across.
 /// - Back hides the controls, then leaves the player.
 class WatchScreen extends StatefulWidget {
-  const WatchScreen({super.key, required this.video, this.queue});
+  const WatchScreen({super.key, required this.video, this.queue, this.start});
 
   final VideoItem video;
   final PlayQueue? queue;
 
+  /// Where to start; null goes on where the video was left.
+  final Duration? start;
+
   static _WatchScreenState? _current;
 
+  /// The open player's video, for the phone link.
+  static VideoPlayerController? get player => _current?._c;
+
+  /// What the phone link tells the phone ([Link.status]).
+  static Map<String, Object?> linkStatus(String? token) {
+    final s = _current;
+    return Link.status(
+      token: token,
+      item: s?._item,
+      value: s?._c?.value,
+      start: s?._start ?? Duration.zero,
+      failed: s?._player.error.value != null,
+      handedOver: s?._handedOver ?? false,
+    );
+  }
+
+  /// Leaves the player, and any screen opened on top of it.
+  static void close() {
+    final current = _current;
+    if (current == null || !current.mounted) return;
+    Navigator.of(current.context)
+      ..popUntil((r) => r.settings.name == 'watch' || r.isFirst)
+      ..pop();
+  }
+
   /// Plays [video]; when the player is already open, it plays there.
-  static void open(BuildContext context, VideoItem video, {PlayQueue? queue}) {
+  static void open(BuildContext context, VideoItem video, {PlayQueue? queue, Duration? start}) {
     final current = _current;
     if (current != null && current.mounted) {
       Navigator.of(context).popUntil((r) => r.settings.name == 'watch' || r.isFirst);
-      current._play(video, queue: queue);
+      current._play(video, queue: queue, start: start);
       return;
     }
     Navigator.of(context).push(
       PageRouteBuilder<void>(
         settings: const RouteSettings(name: 'watch'),
         transitionDuration: const Duration(milliseconds: 160),
-        pageBuilder: (context, a, b) => WatchScreen(video: video, queue: queue),
+        pageBuilder: (context, a, b) => WatchScreen(video: video, queue: queue, start: start),
         transitionsBuilder: (context, a, b, child) => FadeTransition(opacity: a, child: child),
       ),
     );
@@ -89,6 +118,12 @@ class _WatchScreenState extends State<WatchScreen> {
   int? _countdown;
   VideoPlayerController? _listening;
   bool _completedHandled = false;
+
+  /// Where the video was opened, until it plays.
+  Duration _start = Duration.zero;
+
+  /// The video ended and the phone picks the next one ([Link]).
+  bool _handedOver = false;
   bool _buffering = false;
 
   @override
@@ -99,7 +134,7 @@ class _WatchScreenState extends State<WatchScreen> {
     _player.info.addListener(_rebuild);
     _player.error.addListener(_onError);
     _upNext.addListener(() => setState(() => _upNextFocused = _upNext.hasFocus));
-    _play(widget.video, queue: widget.queue);
+    _play(widget.video, queue: widget.queue, start: widget.start);
   }
 
   @override
@@ -139,7 +174,7 @@ class _WatchScreenState extends State<WatchScreen> {
 
   // Loading ------------------------------------------------------------------------------------------------------
 
-  Future<void> _play(VideoItem video, {PlayQueue? queue}) async {
+  Future<void> _play(VideoItem video, {PlayQueue? queue, Duration? start}) async {
     _saveProgress();
     _countdownTimer?.cancel();
     setState(() {
@@ -155,6 +190,8 @@ class _WatchScreenState extends State<WatchScreen> {
       _countdown = null;
       _scrubTo = null;
       _completedHandled = false;
+      _start = start ?? Duration.zero;
+      _handedOver = false;
       // Up next leaves with its old cards; the controls drop back down for the new video.
       _upNextFocused = false;
       _slide = 0;
@@ -172,11 +209,11 @@ class _WatchScreenState extends State<WatchScreen> {
     final ok = await _player.open(
       video.id,
       maxHeight: Settings.instance.maxHeight,
-      start: resume,
+      start: start ?? resume,
       speed: Settings.instance.speed,
     );
     if (!ok || !mounted || _item.id != video.id) return;
-    if (resume > Duration.zero) Toast.show('Resuming from ${formatDuration(resume)}');
+    if (start == null && resume > Duration.zero) Toast.show('Resuming from ${formatDuration(resume)}');
     final info = _info;
     if (info != null) {
       _item = VideoItem(
@@ -273,6 +310,22 @@ class _WatchScreenState extends State<WatchScreen> {
 
   void _onEnded() {
     _saveProgress();
+    // With a phone connected, it picks what's next from its own queue (Link). If it's gone, the TV goes on by itself.
+    if (_queue == null && Link.instance.near) {
+      final item = _item;
+      final endedAt = DateTime.now();
+      _handedOver = true;
+      Timer(const Duration(seconds: 10), () {
+        if (!mounted || _item != item || !(_c?.value.isCompleted ?? false)) return;
+        if (Link.instance.heardAt.isBefore(endedAt)) _offerNext();
+      });
+      return _showControls(focusPlay: true);
+    }
+    _offerNext();
+  }
+
+  /// What follows a video that ended: the queue's next one, or YouTube's countdown to a related one.
+  void _offerNext() {
     final next = _nextItem();
     if (next == null) return _showControls(focusPlay: true);
     if (_queue != null) {

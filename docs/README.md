@@ -7,6 +7,7 @@
 | [account.md](account.md) | the optional Google sign-in, the account's rows and import (both apps) |
 | [data.md](data.md) | what's kept on the TV, Home rows, the subscriptions feed |
 | [streaming.md](streaming.md) | how videos are found and played (Samsung `innertube.js`/`player.js`; Android NewPipe) |
+| [link.md](link.md) | playing from, and control by, YouPipe on a phone (Samsung) |
 | [apis.md](apis.md) | any network call (and `samsung/app/config.xml` origins) |
 | [platforms.md](platforms.md) | supported TVs, browser features the Samsung app may use |
 | [testing.md](testing.md) | the dev server, self test, emulator, installing on a TV |

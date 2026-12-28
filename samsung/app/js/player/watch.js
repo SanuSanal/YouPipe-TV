@@ -292,6 +292,21 @@ var Watch = (function () {
   function onEnded() {
     if (!state) return;
     saveProgress();
+    var st = state;
+    // With a phone connected, it picks what's next from its own queue (Link). If it's gone, the TV goes on by itself.
+    if (!st.queue && Link.near()) {
+      st.handedOver = true;
+      var endedAt = Date.now();
+      setTimeout(() => {
+        if (state === st && Player.video.ended && Link.heardAt < endedAt) offerNext();
+      }, 10000);
+      return showControls(true);
+    }
+    offerNext();
+  }
+
+  /** What follows a video that ended: the queue's next one, or YouTube's countdown to a related one. */
+  function offerNext() {
     var next = nextItem();
     if (!next) return showControls(true);
     if (state.queue) return goNext();
@@ -862,8 +877,14 @@ var Watch = (function () {
     ui.controls.style.transform = y ? 'translateY(' + -y + 'px)' : '';
   });
 
+  /** Leaves the player, and any screen opened on top of it. */
+  function close() {
+    while (s && Router.pop()) {}
+  }
+
   return {
     open: open,
+    close: close,
     get state() {
       return state;
     },

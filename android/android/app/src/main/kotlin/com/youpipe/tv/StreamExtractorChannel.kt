@@ -5,6 +5,7 @@ import android.media.MediaCodecList
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.text.TextUtils
 import android.util.Log
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
@@ -62,7 +63,15 @@ object StreamExtractorChannel {
                         return@setMethodCallHandler
                     }
                     val maxHeight = call.argument<Int>("maxHeight") ?: 1080
-                    run(result) { getVideoInfo(videoId, hl, gl, maxHeight) }
+                    run(result) {
+                        IosProducer.insteadOf(
+                            videoId,
+                            hl,
+                            gl,
+                            newPipe = { getVideoInfo(videoId, hl, gl, maxHeight) },
+                            fallback = { videoInfo(videoId, it, maxHeight) },
+                        )
+                    }
                 }
 
                 else -> result.notImplemented()
@@ -157,20 +166,13 @@ object StreamExtractorChannel {
         val duration = extractor.length
         val live = extractor.streamType == StreamType.LIVE_STREAM || extractor.streamType == StreamType.AUDIO_LIVE_STREAM
 
-        var hls = extractor.hlsUrl.takeIf { it.isNotBlank() }
+        val hls = extractor.hlsUrl.takeIf { it.isNotBlank() }
         val muxed =
             extractor.videoStreams
                 .filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.isUrl && !it.isVideoOnly }
                 .filter { it.height in 1..720 }
                 .maxByOrNull { it.height }
-        var dash = if (live || duration <= 0) null else buildDash(extractor, maxHeight, duration)
-        if (hls == null && muxed == null && dash == null) {
-            // Made for kids: NewPipe has the metadata but no stream (docs/streaming.md).
-            IosProducer.streams(videoId, hl, gl, maxHeight)?.let {
-                hls = it.hlsUrl
-                if (!live && it.audio != null && it.video.isNotEmpty()) dash = dashInfo(it.video, it.audio, duration)
-            }
-        }
+        val dash = if (live || duration <= 0) null else buildDash(extractor, maxHeight, duration)
         stage("streams")
         // NewPipe mixes clients: the muxed stream and the DASH streams can come from different ones (docs/streaming.md).
         fun client(url: String?) = url?.let { Regex("[?&]c=([A-Z_]+)").find(it)?.groupValues?.get(1) }
@@ -226,6 +228,53 @@ object StreamExtractorChannel {
         ).also { stage("done") }
     }
 
+    /** The same for a video that only [IosProducer] can get. The watch page's details come from InnerTube anyway. */
+    private fun videoInfo(
+        videoId: String,
+        found: IosProducer.Video,
+        maxHeight: Int,
+    ): Map<String, Any?> {
+        val video = found.video.filter { it.height <= maxHeight }.ifEmpty { found.video.take(1) }
+        val audio = found.audio
+        val dash =
+            if (found.live || video.isEmpty() || audio == null) null else dashInfo(video, audio, found.durationSeconds)
+        if (dash == null && found.hlsUrl == null) throw NoStreamsException(videoId)
+        Log.d("YouPipe", "getVideoInfo $videoId from IOS_PRODUCER, up to ${video.lastOrNull()?.height}p")
+        return linkedMapOf(
+            "videoId" to videoId,
+            "title" to found.title,
+            "channelId" to found.channelId,
+            "channelName" to found.channelName,
+            "channelVerified" to false,
+            "viewCount" to found.viewCount,
+            "description" to TextUtils.htmlEncode(found.description).replace("\n", "<br>"),
+            "durationSeconds" to found.durationSeconds,
+            "isLive" to found.live,
+            "isShort" to false,
+            "hlsUrl" to found.hlsUrl,
+            "dashMpd" to dash?.get("mpd"),
+            "dashHeights" to dash?.get("heights"),
+            "dashCodec" to dash?.get("codec"),
+            "dashUserAgent" to (dash?.get("url") as String?)?.let(Googlevideo::userAgentFor),
+            "hlsUserAgent" to found.hlsUrl?.let(Googlevideo::userAgentFor),
+            "captions" to emptyList<Any>(),
+            "storyboards" to emptyList<Any>(),
+            "chapters" to emptyList<Any>(),
+            "downloadOptions" to
+                if (dash == null) emptyList() else found.video.map { mapOf("height" to it.height, "size" to it.size + audio!!.size) },
+            "audio" to
+                listOfNotNull(audio).map {
+                    mapOf(
+                        "url" to it.url,
+                        "itag" to it.itag,
+                        "mimeType" to it.mimeType,
+                        "codec" to it.codec,
+                        "bitrate" to it.bitrate / 1000,
+                    )
+                },
+        )
+    }
+
     /** What [DownloadWorker] can make, by height, with the total size: H.264 + AAC, or the muxed stream. */
     private fun downloadOptions(
         extractor: StreamExtractor,
@@ -248,15 +297,6 @@ object StreamExtractorChannel {
         }
         if (muxed != null) options[muxed.height] = muxed.itagItem?.contentLength ?: 0L
         return options.entries.sortedBy { it.key }.map { mapOf("height" to it.key, "size" to it.value) }
-    }
-
-    /** The muxed progressive stream for casting ([CastProxy]); network work. */
-    fun castStream(videoId: String): VideoStream? {
-        ensureInit("en", "US")
-        val extractor = fetchExtractor(videoId)
-        return extractor.videoStreams
-            .filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.isUrl && !it.isVideoOnly }
-            .maxByOrNull { it.height }
     }
 
     private fun bestImage(
@@ -366,6 +406,7 @@ object StreamExtractorChannel {
         val video = s as? VideoStream
         val audio = s as? AudioStream
         return DashFormat(
+            itag = video?.itag ?: audio?.itag ?: 0,
             url = s.content,
             mimeType = s.format?.mimeType ?: if (video != null) "video/mp4" else "audio/mp4",
             codec = (video?.codec ?: audio?.codec).orEmpty(),
@@ -376,6 +417,7 @@ object StreamExtractorChannel {
             height = video?.height ?: 0,
             fps = video?.fps ?: 0,
             sampleRate = i.sampleRate,
+            size = i.contentLength.coerceAtLeast(0),
         )
     }
 

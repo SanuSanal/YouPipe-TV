@@ -110,6 +110,7 @@ var App = (function () {
     Log.add('YouPipe TV ' + Platform.version() + ', ' + (Net.viaProxy ? 'dev proxy' : 'direct') + ', ' + navigator.userAgent);
     await Player.init();
     Sidenav.go('home');
+    Link.start();
     checkAccount();
     if (/[?&]selftest\b/.test(location.search)) SelfTest.run();
   }
@@ -164,9 +165,17 @@ var App = (function () {
       .catch((e) => Log.add('account check failed: ' + e.message));
   }
 
+  /** One press of a remote button, from the phone (Link). */
+  function key(keyCode) {
+    var e = { keyCode: keyCode, preventDefault: () => {} };
+    onKeyDown(e);
+    onKeyUp(e);
+  }
+
   return {
     start: start,
     activate: activate,
+    key: key,
     /** Keys pressed so far: screens use it to tell whether the user has moved since they loaded. */
     get keyCount() {
       return keyCount;

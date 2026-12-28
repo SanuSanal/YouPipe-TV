@@ -95,6 +95,23 @@ var Platform = (function () {
     } catch (e) {}
   }
 
+  /** The TV's volume, 0 to 1; null where it can't be read (a desktop browser, or sound through a receiver). */
+  function volume() {
+    try {
+      return tizen.tvaudiocontrol.getVolume() / 100;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function setVolume(v) {
+    try {
+      tizen.tvaudiocontrol.setVolume(Math.round(v * 100));
+    } catch (e) {
+      Log.add('setVolume failed: ' + e.message);
+    }
+  }
+
   return {
     KEY: KEY,
     isTizen: isTizen,
@@ -104,5 +121,7 @@ var Platform = (function () {
     exit: exit,
     version: version,
     setScreenSaver: setScreenSaver,
+    volume: volume,
+    setVolume: setVolume,
   };
 })();

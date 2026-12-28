@@ -12,7 +12,7 @@ All calls go straight from the TV; they're signed out unless the user signs in (
 | `POST browse` `{browseId: VL<id>}` | `InnerTube.playlist`, `playlistMore` | `playlist`, `browseContinuation` | WEB |
 | `POST next` `{videoId}` | `InnerTube.next` (details, chapters, related, comments token), `nextMore` | `related`, `nextContinuation` | WEB |
 | `POST next` `{continuation}` | `InnerTube.comments` | `comments`, `commentsContinuation` | WEB. Comment entities in `frameworkUpdates` |
-| `POST player` | `InnerTube.player` | (NewPipeExtractor), then `IosProducer.streams` | Samsung: VISIONOS, then IOS_PRODUCER; Android: IOS_PRODUCER when NewPipe has no stream (streaming.md). Streams, captions, storyboards |
+| `POST player` | `InnerTube.player` | (NewPipeExtractor), then `IosProducer.streams` | Samsung: VISIONOS, then IOS_PRODUCER; Android: IOS_PRODUCER when NewPipe refuses the video or has no stream (streaming.md). Streams, captions, storyboards |
 | `POST account/account_menu` | | `accountInfo` | Signed in: name, photo |
 | `POST browse` `{browseId: FEwhat_to_watch}` | | `home`, `browseContinuation` | Signed in: the Recommended row |
 | `POST browse` `{browseId: FEhistory \| FEplaylist_aggregation \| FEchannels}`, `POST guide` | | `accountFeed`, `subscribedChannels` | Signed in: Library rows, import |
@@ -62,4 +62,9 @@ Signed in on Android, every InnerTube call carries the session cookie and `Autho
 | `youpipe/stream_extractor` | `getVideoInfo {videoId, hl, gl, maxHeight}` | `StreamExtractorChannel` (copied from YouPipe) |
 | `youpipe/playback_proxy` | `url {url, mimeType}` → loopback URL | `PlaybackProxy` (copied from YouPipe) |
 | `youpipe/account` | `signIn` → cookie or null (opens `SignInActivity`), `clear` | `MainActivity`, `SignInActivity` |
-| `youpipe/system` | `playing {playing}` (keep the screen on), `exit`, `abi` → the TV's first ABI, `install {path}` → null, `cancelled`, `signature` or Android's message, `tunnelingSupported` → bool, `tunneling {on}` → how many players were set (Settings → Audio sync), `attachVideo` → bool (the newest player's video on the surface behind the UI), `detachVideo` | `MainActivity`, `AppUpdater`, `Tunneling`, `VideoSurface` |
+| `youpipe/system` | `playing {playing}` (keep the screen on), `exit`, `abi` → the TV's first ABI, `install {path}` → null, `cancelled`, `signature` or Android's message, `tunnelingSupported` → bool, `tunneling {on}` → how many players were set (Settings → Audio sync), `attachVideo` → bool (the newest player's video on the surface behind the UI), `detachVideo`; for the phone link (link.md): `announce {port}`, `unannounce`, `key {key}`, `volume` → 0 to 1 or null, `setVolume {volume}` | `MainActivity`, `AppUpdater`, `Tunneling`, `VideoSurface` |
+
+## On the Wi-Fi
+
+- **Samsung:** `ws://127.0.0.1:8001/api/v2/channels/com.youpipe.tv.link`, the TV's own message server, for YouPipe on a phone (`link.js`, link.md).
+- **Android:** the app is the server (`link.dart`, a free port, same path) while it's on screen, and announces `_youpipe-tv._tcp` over mDNS (`PhoneLink.kt`). A Fire TV's own DIAL server opens the app (`whisperplay.xml`).

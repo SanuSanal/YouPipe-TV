@@ -36,7 +36,8 @@ class MainActivity : FlutterActivity() {
         // `youpipe/system`: the screen stays on while a video plays; `exit` leaves the app from the exit dialog; `abi`
         // and `install` fetch and install an update (AppUpdater, docs/release.md); `tunnelingSupported` and `tunneling`
         // are Settings → Audio sync (Tunneling); `attachVideo` and `detachVideo` put the newest player on the video surface behind
-        // the UI and take it off (VideoSurface).
+        // the UI and take it off (VideoSurface); `announce`, `unannounce`, `key`, `volume` and `setVolume` are for the phone
+        // link (PhoneLink).
         val updater = AppUpdater(this)
         MethodChannel(messenger, "youpipe/system").setMethodCallHandler { call, result ->
             when (call.method) {
@@ -51,6 +52,27 @@ class MainActivity : FlutterActivity() {
 
                 "exit" -> {
                     finishAndRemoveTask()
+                    result.success(null)
+                }
+
+                "announce" -> {
+                    phoneLink.announce(call.argument<Int>("port")!!)
+                    result.success(null)
+                }
+
+                "unannounce" -> {
+                    phoneLink.unannounce()
+                    result.success(null)
+                }
+
+                "key" -> {
+                    phoneLink.press(call.argument<String>("key")!!)
+                    result.success(null)
+                }
+
+                "volume" -> result.success(phoneLink.volume())
+                "setVolume" -> {
+                    phoneLink.setVolume(call.argument<Double>("volume")!!)
                     result.success(null)
                 }
 
@@ -96,6 +118,13 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    private val phoneLink by lazy { PhoneLink(this) }
+
+    override fun onDestroy() {
+        phoneLink.unannounce()
+        super.onDestroy()
     }
 
     private var signInResult: MethodChannel.Result? = null
