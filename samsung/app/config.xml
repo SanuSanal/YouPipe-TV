@@ -9,6 +9,8 @@
     <!-- YouTube is called straight from the TV (docs/architecture.md): every origin the app talks to is listed here. -->
     <tizen:privilege name="http://tizen.org/privilege/internet"/>
     <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+    <!-- The volume, from the phone (docs/link.md). -->
+    <tizen:privilege name="http://tizen.org/privilege/tv.audio"/>
     <access origin="https://www.youtube.com" subdomains="true"/>
     <access origin="https://youtube.com" subdomains="true"/>
     <access origin="https://googlevideo.com" subdomains="true"/>

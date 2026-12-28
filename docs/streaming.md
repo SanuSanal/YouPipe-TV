@@ -2,7 +2,7 @@
 
 ## Which InnerTube client (`InnerTube.player`)
 
-VISIONOS is the client NewPipeExtractor v0.26.5 uses (constants from its `ClientsConstants`); IOS_PRODUCER is yt-dlp's `ios_producer`:
+VISIONOS is the client NewPipeExtractor uses (constants from its `ClientsConstants`); IOS_PRODUCER is yt-dlp's `ios_producer`:
 
 | Order | Client | Context | Used for |
 |---|---|---|---|
@@ -28,7 +28,7 @@ VISIONOS is the client NewPipeExtractor v0.26.5 uses (constants from its `Client
 **An old `visitorData` cuts streams off** (2026-12-22, on the Samsung TV): with the one stored on the TV, `/player` answered OK, but for 2 of 3 videos every range from 50% of the file on got **403** (0% and 2% gave 206). With a new `visitor_id` all of them gave 206, twice in a row; the sign-in cookies made no difference. So when Shaka reports a 403, `Watch.recover` gets a new `visitorData`, resolves the video again and goes on from the same place, once per video.
 
 **Why IOS_PRODUCER** (2026-12-22; until then the fallback was ANDROID's muxed 360p, which YouTube stopped sending): on the Samsung TV, 13 of 13 made-for-kids videos gave H.264 up to 1080p and AAC, and every range from 0% to 95% of the files returned 206, so there's no 1 MB cap. Kids' live streams have an HLS URL. `WEB`, `MWEB`, `TVHTML5`, `ANDROID_VR` and the KIDS clients all refused the test video.
-- **Android:** NewPipeExtractor (v0.26.5, and v0.27.2 too) has no such fallback, so `StreamExtractorChannel` asks `IosProducer.kt` when NewPipe finds no stream; the metadata, captions and storyboards still come from NewPipe. Remove it when NewPipe adds the client (its pull requests 1597 and 1600).
+- **Android:** NewPipeExtractor v0.27.2 has no such fallback: it refuses these videos altogether (v0.26.5 found no stream). So `IosProducer.insteadOf` runs NewPipe first and then answers with IOS_PRODUCER's streams and basic details, without captions, storyboards or chapters. `IosProducer.kt` and `StreamExtractorChannel.kt` are the phone app's files, minus its casting. Remove it when NewPipe adds the client (its pull requests 1597 and 1600).
 
 ## The DASH manifest (`Manifest.build`)
 
@@ -59,7 +59,7 @@ Only one engine owns the `<video>` at a time: Shaka is attached for a VOD and de
 ## Android TV
 
 The Android app plays like YouPipe (its docs/streaming.md), with the same copied code:
-- `StreamExtractorChannel.kt` (NewPipeExtractor v0.26.5) returns the video's info: a static DASH manifest (H.264 up to the chosen height, or hardware VP9 above 1080p), the muxed stream, the HLS URL, captions (WebVTT), storyboards and chapters.
+- `StreamExtractorChannel.kt` (NewPipeExtractor v0.27.2) returns the video's info: a static DASH manifest (H.264 up to the chosen height, or hardware VP9 above 1080p), the muxed stream, the HLS URL, captions (WebVTT), storyboards and chapters.
 - `PlayerService` (`lib/player/player_service.dart`, a cut-down YouPipe `VideoPlayerService`): live → HLS; else the manifest file through ExoPlayer with the DASH client's User-Agent, falling back to the muxed stream through `PlaybackProxy.kt` (1 MB ranges at full speed). A mid-play error re-resolves once.
 - **The video draws into a SurfaceView**, not a Flutter texture (2026-10-30). ExoPlayer opens the decoder at the stream's largest size so it can switch quality without a restart; on many TVs the hardware decoder then keeps its buffers at that size and crops each lower-quality frame out of them. Flutter's texture path on Android 10+ (ImageReader) ignores that crop, so the video filled part of the screen and the rest of the buffer showed as green. The emulator's decoder resizes its buffers instead, so it never showed this.
 - **The SurfaceView sits behind the Flutter UI** (`VideoSurface.kt`, 2026-11-29), not in it. `MainActivity` gives Flutter a transparent surface above the window (`TransparencyMode.transparent`); `VideoSurface` puts a black frame with the SurfaceView behind the FlutterView, sized to the video's shape. The players are still built as `VideoViewType.platformView` (so no texture), but the app never shows that platform view: `PlayerService` sends `attachVideo` once a player is ready (the plugin's newest player: `video_player` keeps the id to itself) and `detachVideo` before disposing it, and `VideoSurface` sets the plugin's ExoPlayer (read from `videoPlayers`, like `Tunneling.kt`) on its own SurfaceView. While the player screen is on screen with its video ready, it and the app's root `Stage` are transparent (`Stage.seeThrough`); a full page over the player turns them black again.
